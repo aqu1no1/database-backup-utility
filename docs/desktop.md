@@ -129,7 +129,7 @@ instalador é gerado.
 | `history_list` | `listHistory()` | Backups e restaurações do histórico local, do mais novo ao mais antigo (até 200) |
 | `connections_list` | `listConnections()` | Perfis salvos pela CLI (`dbu connection add`) |
 | `settings_get` | `getSettings()` | Executor (`native` ou `docker`) e pasta padrão de backups; sem nada salvo, `native` e `backups/` na pasta de dados |
-| `settings_set` | `saveSettings()` | Grava as duas configurações na tabela `settings` do histórico (migration `0007_settings.sql`); a pasta precisa ser um caminho absoluto |
+| `settings_set` | `saveSettings()` | Grava as duas configurações na tabela `settings` do histórico (migration `0008_settings.sql`); a pasta precisa ser um caminho absoluto |
 
 - A conversão do histórico para o formato da interface fica em `crates/operations/src/desktop.rs`. Os
   comandos em `src-tauri/src/commands.rs` só abrem o histórico numa thread de bloqueio

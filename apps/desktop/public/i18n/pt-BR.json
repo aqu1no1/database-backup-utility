@@ -177,6 +177,10 @@
       "title": "Confirmação necessária",
       "hint": "Confirme a operação para continuar."
     },
+    "keychain_unavailable": {
+      "title": "Keychain indisponível",
+      "hint": "Não foi possível acessar o keychain do sistema. Use um arquivo de senha."
+    },
     "internal": {
       "title": "Erro interno",
       "hint": "Não foi possível ler os dados locais. Tente de novo."

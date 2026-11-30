@@ -26,6 +26,7 @@ export const ERROR_CODES = [
   'restore_failed',
   'invalid_input',
   'confirmation_required',
+  'keychain_unavailable',
   'internal',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -355,6 +355,7 @@ mod tests {
             tls: "auto".to_owned(),
             auth_database: None,
             password_file: Some("/secrets/pg.pass".to_owned()),
+            keyring: false,
         };
         assert_eq!(
             serde_json::to_value([server_connection(profile).unwrap()]).unwrap(),

@@ -48,6 +48,7 @@ describe('MockBackend', () => {
     'restore_failed',
     'invalid_input',
     'confirmation_required',
+    'keychain_unavailable',
     'internal',
   ])('fails with %s when asked to and recovers afterwards', async (code) => {
     backend.failWith('listHistory', code);

@@ -5,6 +5,7 @@ mod progress;
 
 pub mod archive;
 pub mod desktop;
+pub mod keychain;
 pub mod mongo;
 pub mod mysql;
 pub mod postgres;

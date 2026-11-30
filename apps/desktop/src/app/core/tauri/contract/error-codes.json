@@ -15,5 +15,6 @@
   "restore_failed",
   "invalid_input",
   "confirmation_required",
+  "keychain_unavailable",
   "internal"
 ]
