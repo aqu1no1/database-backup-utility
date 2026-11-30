@@ -65,22 +65,62 @@ não muda o que roda aqui. Para atualizar:
 gh api repos/actions/checkout/commits/v7 --jq .sha    # SHA atual da tag
 ```
 
-Troque o SHA e a tag do comentário no mesmo commit. O `dtolnay/rust-toolchain` é fixado no SHA da
-branch `stable` e recebe `toolchain: stable` explicitamente, porque fixado por SHA ele não deduz o
-toolchain pelo nome da ref. O Dependabot não cobre `github-actions`.
+Troque o SHA e a tag do comentário no mesmo commit. O Dependabot cobre `github-actions` e propõe
+atualizações dos SHAs; confira também a tag no comentário durante a revisão. A instalação do Rust
+continua lendo o `rust-toolchain.toml`, sem uma action que escolha outra versão.
 
 ## Dependabot
 
-O `.github/dependabot.yml` cobre Cargo e npm (pnpm) só com **atualizações de segurança**: o
-`open-pull-requests-limit: 0` desliga as atualizações de versão, que continuam manuais. As correções
-vêm agrupadas por ecossistema em PRs para a `main`, que passam pela CI e pela revisão normal; nada é
-mesclado automaticamente. Os alertas e as atualizações de segurança são ligados em **Settings >
-Advanced Security**.
+O `.github/dependabot.yml` cobre Cargo, npm (pnpm) e GitHub Actions, com verificações de versões
+às segundas-feiras e limite de cinco PRs de versão por ecossistema. O fluxo segue o AcadFlow Web,
+adaptado ao workspace Rust e ao desktop Angular: não há configuração de Docker porque o projeto
+não tem Dockerfile. As imagens dos bancos no Compose e nos testes continuam com atualização manual.
+
+As correções de segurança de Cargo e npm continuam agrupadas por ecossistema, separadas das
+atualizações de versão. O limite de PRs de versão não desliga os PRs de segurança. Os commits usam
+`chore(deps)` para pacotes e `ci(deps)` para Actions. Todos os PRs são para a `main`, passam pela CI
+e exigem revisão; nada é mesclado automaticamente. A toolchain do Rust continua com atualização
+deliberada pelo DB-36, não pelo Dependabot.
+
+Os alertas e as atualizações de segurança são ligados em **Settings > Advanced Security**.
 
 O `package.json` da raiz não tem dependências nem scripts: ele existe porque o Dependabot o exige ao
 lado do `pnpm-lock.yaml`. As dependências do desktop continuam em `apps/desktop/package.json`.
 
 O Dependabot propõe a correção; quem bloqueia o PR continua sendo o `cargo deny check`.
+
+### Como verificar o funcionamento
+
+Use uma conta com permissão administrativa no repositório para consultar as configurações:
+
+```bash
+gh api repos/aqu1no1/database-backup-utility/automated-security-fixes
+gh api repos/aqu1no1/database-backup-utility/vulnerability-alerts
+gh api 'repos/aqu1no1/database-backup-utility/dependabot/alerts?state=open'
+```
+
+O primeiro endpoint retorna `enabled: true` e `paused: false` quando as atualizações estão ativas.
+O segundo responde sem corpo (HTTP 204) quando os alertas estão ativos. HTTP 404 também pode
+indicar falta de permissão; não conclua que o recurso está desligado sem conferir a conta.
+
+Em **Insights > Dependency graph > Dependabot**, confira as execuções por ecossistema e seus logs.
+Uma execução com `security_update_not_possible` significa que o bot detectou o problema, mas as
+restrições das dependências impedem a correção automática; mudar o agendamento não resolve isso.
+
+Na verificação de 30/11/2026, os alertas e as atualizações de segurança estavam ativos. A execução
+[1737484871](https://github.com/aqu1no1/database-backup-utility/actions/runs/46321360789)
+falhou ao atualizar `glib`: a árvore GTK3/Tauri permite `0.18.5`, mas a correção do
+GHSA-wrw7-89jp-8q8g começa em `0.20.0`. O alcance e a limitação estão em
+[`seguranca.md`](seguranca.md#desktop-tauri). Não force uma versão incompatível nem dispense o alerta.
+
+O catálogo do GitHub e o RustSec podem apresentar achados diferentes. Na mesma verificação,
+o `cargo-deny` da CI apontava RUSTSEC-2026-0620 em `curve25519-dalek 4.1.3`, enquanto o alerta aberto
+do Dependabot era o de `glib`. Mantenha o audit semanal e faça a triagem do §4.4 de
+[`seguranca-rust.md`](seguranca-rust.md#44-triagem-de-achados); configurar o bot não corrige
+automaticamente os achados existentes.
+
+As mudanças no YAML só passam a valer depois de integradas na branch padrão. A validação local
+da configuração não comprova uma execução futura do serviço.
 
 ## Primeira configuração do repositório
 
