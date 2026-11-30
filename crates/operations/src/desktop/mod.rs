@@ -5,7 +5,9 @@ use std::path::Path;
 
 use database_backup_adapters::postgres::RunnerChoice;
 use database_backup_core::DatabaseEngine;
-use database_backup_history::{BackupSummary, ExecutionStatus, History, HistoryError, RestoreRecord};
+use database_backup_history::{
+    BackupSummary, ExecutionStatus, History, HistoryError, RestoreRecord,
+};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;

@@ -327,7 +327,7 @@ impl History {
 
     pub fn add_sqlite_profile(&self, profile: &SqliteProfile) -> Result<(), HistoryError> {
         let inserted = self.conn.execute(
-            "INSERT INTO sqlite_profiles (name, path) VALUES (?1, ?2)
+            "INSERT INTO file_profiles (name, path) VALUES (?1, ?2)
              ON CONFLICT(name) DO NOTHING",
             params![profile.name, profile.path],
         )?;
@@ -341,7 +341,7 @@ impl History {
         Ok(self
             .conn
             .query_row(
-                "SELECT name, path FROM sqlite_profiles WHERE name = ?1",
+                "SELECT name, path FROM file_profiles WHERE name = ?1",
                 [name],
                 sqlite_profile_from_row,
             )
@@ -351,7 +351,7 @@ impl History {
     pub fn list_sqlite_profiles(&self) -> Result<Vec<SqliteProfile>, HistoryError> {
         let mut statement = self
             .conn
-            .prepare("SELECT name, path FROM sqlite_profiles ORDER BY name")?;
+            .prepare("SELECT name, path FROM file_profiles ORDER BY name")?;
         let rows = statement.query_map([], sqlite_profile_from_row)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -359,7 +359,7 @@ impl History {
     pub fn remove_sqlite_profile(&self, name: &str) -> Result<bool, HistoryError> {
         Ok(self
             .conn
-            .execute("DELETE FROM sqlite_profiles WHERE name = ?1", [name])?
+            .execute("DELETE FROM file_profiles WHERE name = ?1", [name])?
             != 0)
     }
 
@@ -1403,7 +1403,9 @@ mod tests {
         assert!(!is_valid_profile_name(""));
         assert!(!is_valid_profile_name("-prod"));
         assert!(!is_valid_profile_name("prod db"));
-        assert!(!is_valid_profile_name(&"a".repeat(MAX_PROFILE_NAME_BYTES + 1)));
+        assert!(!is_valid_profile_name(
+            &"a".repeat(MAX_PROFILE_NAME_BYTES + 1)
+        ));
     }
 
     #[test]

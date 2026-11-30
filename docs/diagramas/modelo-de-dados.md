@@ -81,7 +81,7 @@ erDiagram
         text key PK
         text value
     }
-    SQLITE_PROFILES {
+    FILE_PROFILES {
         text name PK
         text path
     }
@@ -100,7 +100,7 @@ erDiagram
 | `restore_executions` | Cada restore: arquivo de origem (e o artefato, quando conhecido), se o checksum foi conferido com uma referência (`checksum_verified = 0` quando veio de `--allow-unverified`), destino sem senha, modo `create`/`overwrite`, banco anterior mantido, status, duração e erro saneado. |
 | `profiles` | Perfis de conexão do `dbu connection add`, sem relação com as outras tabelas. `password_file` é só o caminho do arquivo de senha; `keyring` (0 ou 1) marca que a senha está no keychain do sistema, nunca junto com `password_file`; `auth_database` só existe no MongoDB. |
 | `settings` | Configurações do desktop (`runner` e `backup_directory`), uma linha por chave; outras chaves são recusadas. |
-| `sqlite_profiles` | Conexões SQLite salvas pelo desktop: só o nome e o caminho absoluto do arquivo. Um nome nunca existe aqui e em `profiles` ao mesmo tempo (triggers ignoram o insert duplicado). |
+| `file_profiles` | Conexões SQLite salvas pelo desktop: só o nome e o caminho absoluto do arquivo. Um nome nunca existe aqui e em `profiles` ao mesmo tempo (triggers ignoram o insert duplicado). |
 | `profile_validations` | Quando o último teste de um perfil de servidor passou (status "Validada" no desktop). Some junto com o perfil. |
 
 - Tabelas `STRICT`, chaves estrangeiras ativas e `ON DELETE CASCADE`.

@@ -14,9 +14,9 @@ use database_backup_history::{
 use serde::{Deserialize, Serialize};
 
 use super::{BridgeError, Engine, ToolRunner, settings};
+use crate::OperationError;
 use crate::connection::{self, ConnectionReport, ServerConfig};
 use crate::mongo::DEFAULT_AUTH_DATABASE;
-use crate::OperationError;
 
 const MAX_PATH_BYTES: usize = 4096;
 const POSTGRES_PORT: u16 = 5432;
@@ -729,7 +729,9 @@ mod tests {
         assert_eq!(json_of(&duplicate.unwrap_err()), expected);
 
         let name = || "prod".to_owned();
-        remove(path.clone(), keychain.clone(), name()).await.unwrap();
+        remove(path.clone(), keychain.clone(), name())
+            .await
+            .unwrap();
         assert!(keychain.get("prod").unwrap().is_none());
         assert!(history.get_profile("prod").unwrap().is_none());
         let missing = remove(path, keychain, name()).await.unwrap_err();
@@ -754,7 +756,9 @@ mod tests {
 
         let tested = test_connection(path.clone(), keychain.clone(), "local".to_owned()).await;
         assert_eq!(json_of(&tested.unwrap_err())["params"]["field"], "engine");
-        remove(path.clone(), keychain, "local".to_owned()).await.unwrap();
+        remove(path.clone(), keychain, "local".to_owned())
+            .await
+            .unwrap();
         let history = History::open(&path).unwrap();
         assert!(history.list_sqlite_profiles().unwrap().is_empty());
     }

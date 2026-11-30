@@ -131,7 +131,7 @@ instalador é gerado.
 | `connections_list` | `listConnections()` | Perfis salvos pela CLI (`dbu connection add`) |
 | `settings_get` | `getSettings()` | Executor (`native` ou `docker`) e pasta padrão de backups; sem nada salvo, `native` e `backups/` na pasta de dados |
 | `settings_set` | `saveSettings()` | Grava as duas configurações na tabela `settings` do histórico (migration `0008_settings.sql`); a pasta precisa ser um caminho absoluto |
-| `connections_add` | `addConnection()` | Valida a conexão no Rust, guarda a senha no keychain, testa quando `test` é `true` e só então grava o perfil (servidor em `profiles`, SQLite em `sqlite_profiles`) |
+| `connections_add` | `addConnection()` | Valida a conexão no Rust, guarda a senha no keychain, testa quando `test` é `true` e só então grava o perfil (servidor em `profiles`, SQLite em `file_profiles`) |
 | `connections_test` | `testConnection()` | Testa um perfil salvo: autenticação, consulta, versão do servidor (MySQL × MariaDB conferido) e a ferramenta pelo executor das Configurações; marca o perfil como validado |
 | `connections_remove` | `removeConnection()` | Remove o perfil e, se a senha estava no keychain, apaga a senha |
 | `engines_capabilities` | `listCapabilities()` | A matriz de `DatabaseEngine::capabilities` (operação e suporte) |
@@ -166,7 +166,7 @@ instalador é gerado.
 | C2 Nova conexão | `/connections/new` | Campos por SGBD; porta padrão muda com o tipo; senha só no formulário, enviada uma vez ao Rust; SQLite escolhe o arquivo pelo diálogo nativo. "Testar e salvar" mostra o erro (C4) sem perder o que foi digitado |
 | C3 / C4 Teste | `/connections/:name/test` | Verificações e capacidades do SGBD, ou o erro por `code` com o endereço e o usuário, nunca a senha |
 
-- Conexões SQLite salvas pelo desktop ficam em `sqlite_profiles` e ainda não aparecem no
+- Conexões SQLite salvas pelo desktop ficam em `file_profiles` e ainda não aparecem no
   `dbu connection list`, que lista só perfis de servidor.
 - Sem keychain disponível, salvar uma conexão de servidor falha com `keychain_unavailable`. O desktop
   ainda não oferece arquivo de senha.
