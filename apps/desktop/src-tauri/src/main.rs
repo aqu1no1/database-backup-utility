@@ -8,6 +8,10 @@ fn main() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             commands::history_list,
             commands::connections_list,
+            commands::connections_add,
+            commands::connections_test,
+            commands::connections_remove,
+            commands::engines_capabilities,
             commands::settings_get,
             commands::settings_set
         ])

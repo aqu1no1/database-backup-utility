@@ -1,14 +1,19 @@
 import {
   AppError,
+  CAPABILITY_OPERATIONS,
   Connection,
+  ConnectionTest,
   DATABASE_ENGINES,
-  DatabaseEngine,
   ERROR_CODES,
+  EngineCapabilities,
   ErrorCode,
   HistoryItem,
   OperationKind,
   OperationStatus,
+  SUPPORT_LEVELS,
+  ServerEngine,
   Settings,
+  TLS_MODES,
   ToolRunner,
 } from '../backend/backend.models';
 
@@ -24,7 +29,7 @@ const STATUSES: readonly OperationStatus[] = [
 ];
 const RUNNERS: readonly ToolRunner[] = ['native', 'docker'];
 const SERVER_ENGINES = DATABASE_ENGINES.filter(
-  (engine): engine is Exclude<DatabaseEngine, 'sqlite'> => engine !== 'sqlite',
+  (engine): engine is ServerEngine => engine !== 'sqlite',
 );
 
 function malformed(): AppError {
@@ -61,6 +66,22 @@ function oneOf<T extends string>(fields: Fields, key: string, allowed: readonly 
   return value as T;
 }
 
+function optionalText(fields: Fields, key: string): string | null {
+  const value = fields[key];
+  if (value === null) {
+    return null;
+  }
+  return text(fields, key);
+}
+
+function flag(fields: Fields, key: string): boolean {
+  const value = fields[key];
+  if (typeof value !== 'boolean') {
+    throw malformed();
+  }
+  return value;
+}
+
 function port(fields: Fields): number {
   const value = fields['port'];
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 65535) {
@@ -85,18 +106,65 @@ export function parseHistory(value: unknown): readonly HistoryItem[] {
   });
 }
 
+export function parseConnection(value: unknown): Connection {
+  const fields = record(value);
+  if (fields['engine'] === 'sqlite') {
+    return { name: text(fields, 'name'), engine: 'sqlite', path: text(fields, 'path') };
+  }
+  return {
+    name: text(fields, 'name'),
+    engine: oneOf(fields, 'engine', SERVER_ENGINES),
+    host: text(fields, 'host'),
+    port: port(fields),
+    database: text(fields, 'database'),
+    user: text(fields, 'user'),
+    tls: oneOf(fields, 'tls', TLS_MODES),
+    authDatabase: optionalText(fields, 'authDatabase'),
+    validated: flag(fields, 'validated'),
+  };
+}
+
 export function parseConnections(value: unknown): readonly Connection[] {
+  return list(value).map(parseConnection);
+}
+
+export function parseConnectionTest(value: unknown): ConnectionTest {
+  const fields = record(value);
+  return {
+    serverVersion: text(fields, 'serverVersion'),
+    tools: text(fields, 'tools'),
+    toolVersion: text(fields, 'toolVersion'),
+    runner: oneOf(fields, 'runner', RUNNERS),
+  };
+}
+
+export function parseCapabilities(value: unknown): readonly EngineCapabilities[] {
   return list(value).map((entry) => {
     const fields = record(entry);
     return {
-      name: text(fields, 'name'),
-      engine: oneOf(fields, 'engine', SERVER_ENGINES),
-      host: text(fields, 'host'),
-      port: port(fields),
-      database: text(fields, 'database'),
-      user: text(fields, 'user'),
+      engine: oneOf(fields, 'engine', DATABASE_ENGINES),
+      capabilities: list(fields['capabilities']).map((item) => {
+        const capability = record(item);
+        return {
+          operation: oneOf(capability, 'operation', CAPABILITY_OPERATIONS),
+          support: oneOf(capability, 'support', SUPPORT_LEVELS),
+        };
+      }),
     };
   });
+}
+
+export function parseNothing(value: unknown): void {
+  if (value !== null && value !== undefined) {
+    throw malformed();
+  }
+}
+
+export function parseChosenFile(value: unknown): string | null {
+  if (value === null || typeof value === 'string') {
+    return value;
+  }
+  throw malformed();
 }
 
 export function parseSettings(value: unknown): Settings {

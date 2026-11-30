@@ -9,7 +9,21 @@ export const routes: Routes = [
     path: 'dashboard',
     loadComponent: () => import('./features/dashboard/dashboard-page').then((m) => m.DashboardPage),
   },
-  { path: 'connections', loadComponent: comingSoon, data: { titleKey: 'nav.connections' } },
+  {
+    path: 'connections',
+    loadComponent: () =>
+      import('./features/connections/connections-page').then((m) => m.ConnectionsPage),
+  },
+  {
+    path: 'connections/new',
+    loadComponent: () =>
+      import('./features/connections/connection-form-page').then((m) => m.ConnectionFormPage),
+  },
+  {
+    path: 'connections/:name/test',
+    loadComponent: () =>
+      import('./features/connections/connection-test-page').then((m) => m.ConnectionTestPage),
+  },
   { path: 'backups', loadComponent: comingSoon, data: { titleKey: 'nav.backups' } },
   { path: 'restores', loadComponent: comingSoon, data: { titleKey: 'nav.restores' } },
   {

@@ -3,9 +3,9 @@
 O app desktop fica em `apps/desktop`: Angular 22 standalone, TypeScript estrito, sem SSR,
 gerenciado por PNPM no workspace da raiz (`pnpm-workspace.yaml` e `pnpm-lock.yaml`). Já existem o
 design system (Tailwind CSS v4, tema escuro e claro, componentes compartilhados) e o shell com a
-sidebar (DB-26), o i18n com Transloco (DB-25), o início do contrato com o backend, simulado (DB-52),
-e as telas Configurações, Painel, Histórico e Agendamentos. O Tauri e as demais telas entram nos
-próximos cards do milestone v0.4.0 do épico DB-16 (DB-45, DB-24 e DB-48 a DB-50).
+sidebar (DB-26), o i18n com Transloco (DB-25), o contrato com o backend (DB-52 e DB-24), o Tauri
+(DB-45) e as telas Configurações, Painel, Histórico, Agendamentos e Conexões (DB-48). Backups e
+Restauração entram nos próximos cards do milestone v0.4.0 do épico DB-16 (DB-49 e DB-50).
 
 O design de referência fica no repositório de designs, em `database-backup-utility/` (telas em
 `design-source/`, tokens em `angular/`).
@@ -42,7 +42,7 @@ apps/desktop/
 | Diretório | Responsabilidade | Situação |
 | --- | --- | --- |
 | `src/app/layout/` | Estrutura do app: shell e sidebar | Criado (`shell`, `sidebar`) |
-| `src/app/features/<nome>/` | Páginas, componentes, serviços e modelos de uma funcionalidade | Criado (`dashboard`) |
+| `src/app/features/<nome>/` | Páginas, componentes, serviços e modelos de uma funcionalidade | Criado (`dashboard`, `history`, `settings`, `schedules`, `connections`) |
 | `src/app/core/` | Tema, i18n, configuração global, mapeamento de erros e bridge Tauri | Criado (`theme`); i18n no DB-25, backend no DB-52 |
 | `src/app/shared/` | UI, pipes e funções puras usadas por mais de uma feature | Criado (`ui`, `pipes`, `utils`) |
 | `public/i18n/` | Traduções `pt-BR.json` e `en-US.json` | Criar com o Transloco (DB-25) |
@@ -106,9 +106,10 @@ Os pipes `fileSize`, `duration` e `dateTime` formatam pelo idioma do `LanguageSe
 `src-tauri/` (Tauri 2, crate `database-backup-desktop`) abre o build do Angular numa janela. Nenhum
 instalador é gerado.
 
-- **Capabilities** (`capabilities/main.json`): `dialog:allow-open`, `dialog:allow-save` e os quatro
-  comandos do app (`allow-history-list`, `allow-connections-list`, `allow-settings-get` e
-  `allow-settings-set`) na janela `main`. O `build.rs` declara os comandos no `AppManifest`, então um
+- **Capabilities** (`capabilities/main.json`): `dialog:allow-open`, `dialog:allow-save` e os comandos
+  do app (`allow-history-list`, `allow-connections-list`, `allow-connections-add`,
+  `allow-connections-test`, `allow-connections-remove`, `allow-engines-capabilities`,
+  `allow-settings-get` e `allow-settings-set`) na janela `main`. O `build.rs` declara os comandos no `AppManifest`, então um
   comando novo só funciona depois de entrar na capability. Sem `core:default`, shell ou filesystem. O `tauri-plugin-dialog` depende do
   `tauri-plugin-fs`, que não é registrado nem tem permissão. A cópia da chave pública (K1) usará
   `navigator.clipboard`, sem plugin.
@@ -130,8 +131,15 @@ instalador é gerado.
 | `connections_list` | `listConnections()` | Perfis salvos pela CLI (`dbu connection add`) |
 | `settings_get` | `getSettings()` | Executor (`native` ou `docker`) e pasta padrão de backups; sem nada salvo, `native` e `backups/` na pasta de dados |
 | `settings_set` | `saveSettings()` | Grava as duas configurações na tabela `settings` do histórico (migration `0008_settings.sql`); a pasta precisa ser um caminho absoluto |
+| `connections_add` | `addConnection()` | Valida a conexão no Rust, guarda a senha no keychain, testa quando `test` é `true` e só então grava o perfil (servidor em `profiles`, SQLite em `sqlite_profiles`) |
+| `connections_test` | `testConnection()` | Testa um perfil salvo: autenticação, consulta, versão do servidor (MySQL × MariaDB conferido) e a ferramenta pelo executor das Configurações; marca o perfil como validado |
+| `connections_remove` | `removeConnection()` | Remove o perfil e, se a senha estava no keychain, apaga a senha |
+| `engines_capabilities` | `listCapabilities()` | A matriz de `DatabaseEngine::capabilities` (operação e suporte) |
+| `plugin:dialog\|open` | `chooseFile()` | Diálogo nativo de abrir arquivo, chamado direto pelo `invoke`, sem o pacote JS do plugin; devolve o caminho ou `null` |
 
-- A conversão do histórico para o formato da interface fica em `crates/operations/src/desktop.rs`. Os
+- A conversão do histórico para o formato da interface fica em `crates/operations/src/desktop/mod.rs`, e as
+  conexões em `crates/operations/src/desktop/connections.rs`. O teste de conexão é o mesmo módulo
+  `crates/operations/src/connection.rs` que reaproveita a conexão e a detecção de ferramenta do backup. Os
   comandos em `src-tauri/src/commands.rs` só abrem o histórico numa thread de bloqueio
   (`spawn_blocking`) e chamam essas funções.
 - O SGBD sai como `postgresql` (nome usado pela interface), e não `postgres`. Backup com checksum
@@ -140,7 +148,7 @@ instalador é gerado.
 - Erros chegam como `{ code, params }`, sem mensagem técnica nem caminho: falha ao abrir ou ler o
   histórico vira `internal`, e dado inválido vira `invalid_input` com o campo em `params.field`.
 - **Contrato:** os arquivos em `src/app/core/tauri/contract/` são lidos pelos dois lados. Os testes de
-  `desktop.rs` conferem que o Rust gera exatamente esse JSON e que todo `ErrorCode` está em
+  `desktop/` conferem que o Rust gera exatamente esse JSON e que todo `ErrorCode` está em
   `error-codes.json`; o `tauri-backend.spec.ts` confere que o Angular aceita os mesmos arquivos e que
   `ERROR_CODES` é igual à lista.
 - O `TauriBackend` (`src/app/core/tauri/`) valida cada resposta antes de entregá-la à tela; resposta
@@ -149,6 +157,20 @@ instalador é gerado.
   `MockBackend` no navegador (`ng serve` e testes). O build de produção troca esse arquivo por
   `backend.providers.production.ts` (`fileReplacements` no `angular.json`), que só conhece o
   `TauriBackend`, e a CI falha se um dado do mock aparecer em `apps/desktop/dist`.
+
+## Conexões (DB-48)
+
+| Tela | Rota | O que mostra |
+| --- | --- | --- |
+| C1 Conexões | `/connections` | Cada conexão com SGBD, endereço ou arquivo, usuário, banco de autenticação (MongoDB), TLS e status: "Validada" depois de um teste que passou, "Não testada" ou "Arquivo local" (SQLite). Remover pede confirmação |
+| C2 Nova conexão | `/connections/new` | Campos por SGBD; porta padrão muda com o tipo; senha só no formulário, enviada uma vez ao Rust; SQLite escolhe o arquivo pelo diálogo nativo. "Testar e salvar" mostra o erro (C4) sem perder o que foi digitado |
+| C3 / C4 Teste | `/connections/:name/test` | Verificações e capacidades do SGBD, ou o erro por `code` com o endereço e o usuário, nunca a senha |
+
+- Conexões SQLite salvas pelo desktop ficam em `sqlite_profiles` e ainda não aparecem no
+  `dbu connection list`, que lista só perfis de servidor.
+- Sem keychain disponível, salvar uma conexão de servidor falha com `keychain_unavailable`. O desktop
+  ainda não oferece arquivo de senha.
+- "Ver backups" leva para `/backups?connection=<nome>`, que a DB-49 implementa.
 
 ## Comandos
 

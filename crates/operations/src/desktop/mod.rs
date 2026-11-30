@@ -1,14 +1,16 @@
+pub mod connections;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use database_backup_history::{
-    BackupSummary, ConnectionProfile, ExecutionStatus, History, HistoryError, RestoreRecord,
-};
+use database_backup_adapters::postgres::RunnerChoice;
+use database_backup_core::DatabaseEngine;
+use database_backup_history::{BackupSummary, ExecutionStatus, History, HistoryError, RestoreRecord};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use crate::{ErrorCode, default_output_dir};
+use crate::{ErrorCode, OperationError, default_output_dir};
 
 pub const HISTORY_LIMIT: u32 = 200;
 const MAX_DIRECTORY_BYTES: usize = 4096;
@@ -36,9 +38,12 @@ impl BridgeError {
     }
 
     fn invalid(field: &str) -> Self {
-        let mut error = Self::new(ErrorCode::InvalidInput);
-        error.params.insert("field", field.to_owned());
-        error
+        Self::new(ErrorCode::InvalidInput).with_param("field", field)
+    }
+
+    fn with_param(mut self, key: &'static str, value: &str) -> Self {
+        self.params.insert(key, value.to_owned());
+        self
     }
 
     #[must_use]
@@ -53,7 +58,13 @@ impl From<HistoryError> for BridgeError {
     }
 }
 
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+impl From<&OperationError> for BridgeError {
+    fn from(error: &OperationError) -> Self {
+        Self::new(error.code())
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Engine {
     #[serde(rename = "postgresql")]
@@ -73,6 +84,28 @@ impl Engine {
             "mongodb" => Ok(Self::Mongodb),
             "sqlite" => Ok(Self::Sqlite),
             _ => Err(BridgeError::internal()),
+        }
+    }
+
+    const fn as_profile(self) -> &'static str {
+        match self {
+            Self::Postgres => "postgres",
+            Self::Mysql => "mysql",
+            Self::Mariadb => "mariadb",
+            Self::Mongodb => "mongodb",
+            Self::Sqlite => "sqlite",
+        }
+    }
+}
+
+impl From<DatabaseEngine> for Engine {
+    fn from(engine: DatabaseEngine) -> Self {
+        match engine {
+            DatabaseEngine::Postgres => Self::Postgres,
+            DatabaseEngine::Mysql => Self::Mysql,
+            DatabaseEngine::Mariadb => Self::Mariadb,
+            DatabaseEngine::Mongodb => Self::Mongodb,
+            DatabaseEngine::Sqlite => Self::Sqlite,
         }
     }
 }
@@ -107,16 +140,6 @@ pub struct HistoryItem {
     pub error_code: Option<&'static str>,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct ServerConnection {
-    pub name: String,
-    pub engine: Engine,
-    pub host: String,
-    pub port: u16,
-    pub database: String,
-    pub user: String,
-}
-
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum ToolRunner {
@@ -129,6 +152,13 @@ impl ToolRunner {
         match self {
             Self::Native => "native",
             Self::Docker => "docker",
+        }
+    }
+
+    const fn choice(self) -> RunnerChoice {
+        match self {
+            Self::Native => RunnerChoice::Native,
+            Self::Docker => RunnerChoice::Docker,
         }
     }
 }
@@ -153,14 +183,6 @@ pub fn history_items(history: &History, limit: u32) -> Result<Vec<HistoryItem>, 
         .take(usize::try_from(limit).unwrap_or(usize::MAX))
         .map(|(_, item)| item)
         .collect())
-}
-
-pub fn connections(history: &History) -> Result<Vec<ServerConnection>, BridgeError> {
-    history
-        .list_profiles()?
-        .into_iter()
-        .map(server_connection)
-        .collect()
 }
 
 pub fn settings(history: &History, history_path: &Path) -> Result<Settings, BridgeError> {
@@ -255,17 +277,6 @@ fn restore_item(record: RestoreRecord) -> Result<(OffsetDateTime, HistoryItem), 
     Ok((record.started_at, item))
 }
 
-fn server_connection(profile: ConnectionProfile) -> Result<ServerConnection, BridgeError> {
-    Ok(ServerConnection {
-        engine: Engine::parse(&profile.engine)?,
-        name: profile.name,
-        host: profile.host,
-        port: profile.port,
-        database: profile.database_name,
-        user: profile.username,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use database_backup_history::{DATABASE_FILE, NewConnection, NewRestore, RestoreMode};
@@ -344,24 +355,7 @@ mod tests {
     }
 
     #[test]
-    fn connections_and_settings_match_the_angular_contract() {
-        let profile = ConnectionProfile {
-            name: "development".to_owned(),
-            engine: "postgres".to_owned(),
-            host: "localhost".to_owned(),
-            port: 5432,
-            database_name: "my_database".to_owned(),
-            username: "postgres".to_owned(),
-            tls: "auto".to_owned(),
-            auth_database: None,
-            password_file: Some("/secrets/pg.pass".to_owned()),
-            keyring: false,
-        };
-        assert_eq!(
-            serde_json::to_value([server_connection(profile).unwrap()]).unwrap(),
-            fixture("connections.json")
-        );
-
+    fn settings_match_the_angular_contract() {
         let settings: Settings = serde_json::from_value(fixture("settings.json")).unwrap();
         assert_eq!(
             serde_json::to_value(&settings).unwrap(),

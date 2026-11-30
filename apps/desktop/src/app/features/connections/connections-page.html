@@ -1,0 +1,111 @@
+<ng-container *transloco="let t">
+  <app-page-header
+    [overline]="
+      connections.hasValue()
+        ? t('connections.overline', { count: connections.value().length })
+        : null
+    "
+    [title]="t('connections.title')"
+  >
+    <a appButton="primary" routerLink="/connections/new">{{ t('connections.new') }}</a>
+  </app-page-header>
+
+  @if (removeError(); as error) {
+    <app-error-alert [title]="t('connections.removeError')" [error]="error" />
+  }
+
+  @if (connections.error()) {
+    <app-error-alert [title]="t('connections.loadError')" [error]="connections.error()" />
+    <button appButton="secondary" type="button" class="self-start" (click)="connections.reload()">
+      {{ t('common.retry') }}
+    </button>
+  } @else if (connections.hasValue()) {
+    @let items = connections.value();
+    @if (items.length === 0) {
+      <app-note>{{ t('connections.empty') }}</app-note>
+    } @else {
+      <ul class="m-0 flex list-none flex-col gap-3 p-0">
+        @for (connection of items; track connection.name) {
+          <li class="card flex flex-wrap items-center gap-4 p-5">
+            <div class="flex min-w-0 flex-[1_1_320px] flex-col gap-2">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="m-0 text-base font-semibold">{{ connection.name }}</h2>
+                <app-tag>{{ engines[connection.engine] }}</app-tag>
+                @if (connection.engine === 'sqlite') {
+                  <app-status-badge tone="planned">{{ t('connections.status.file') }}</app-status-badge>
+                } @else if (connection.validated) {
+                  <app-status-badge tone="success">{{
+                    t('connections.status.validated')
+                  }}</app-status-badge>
+                } @else {
+                  <app-status-badge tone="warning">{{
+                    t('connections.status.untested')
+                  }}</app-status-badge>
+                }
+              </div>
+              @if (connection.engine === 'sqlite') {
+                <span class="font-mono text-[13px] break-all text-fg-muted">{{
+                  connection.path
+                }}</span>
+              } @else {
+                <span class="font-mono text-[13px] text-fg-muted">
+                  {{ connection.host }}:{{ connection.port }}/{{ connection.database }} ·
+                  {{ t('connections.user', { user: connection.user }) }}
+                  @if (connection.authDatabase; as authDatabase) {
+                    · {{ t('connections.auth', { database: authDatabase }) }}
+                  }
+                  ·
+                  {{ t('connections.tlsLabel', { mode: t('connections.tls.' + connection.tls) }) }}
+                </span>
+              }
+            </div>
+            <div class="flex flex-wrap gap-2">
+              @if (connection.engine !== 'sqlite') {
+                <a
+                  appButton="secondary"
+                  size="sm"
+                  [routerLink]="['/connections', connection.name, 'test']"
+                  >{{ t('connections.test') }}</a
+                >
+              }
+              <a
+                appButton="secondary"
+                size="sm"
+                routerLink="/backups"
+                [queryParams]="{ connection: connection.name }"
+                >{{ t('connections.viewBackups') }}</a
+              >
+              <button
+                appButton="text"
+                size="sm"
+                type="button"
+                [attr.aria-label]="t('connections.removeLabel', { name: connection.name })"
+                (click)="askRemove(connection.name)"
+              >
+                {{ t('connections.remove') }}
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+      @if (hasSqlite()) {
+        <app-note>{{ t('connections.sqliteNote') }}</app-note>
+      }
+    }
+  } @else {
+    <p role="status" class="m-0 text-sm text-fg-muted">{{ t('connections.loading') }}</p>
+  }
+
+  <app-dialog
+    [(open)]="confirmOpen"
+    [title]="t('connections.removeDialog.title', { name: removing() ?? '' })"
+    [description]="t('connections.removeDialog.description')"
+  >
+    <button dialog-actions appButton="secondary" type="button" (click)="confirmOpen.set(false)">
+      {{ t('connections.removeDialog.cancel') }}
+    </button>
+    <button dialog-actions appButton="destructive" type="button" (click)="confirmRemove()">
+      {{ t('connections.removeDialog.confirm') }}
+    </button>
+  </app-dialog>
+</ng-container>

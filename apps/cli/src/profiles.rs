@@ -7,7 +7,7 @@ use database_backup_core::{
     CredentialStore, DatabaseEngine, MongoConnectionConfig, MysqlConnectionConfig, SecretError,
     read_password_file,
 };
-use database_backup_history::{ConnectionProfile, History, HistoryError};
+use database_backup_history::{ConnectionProfile, History, HistoryError, is_valid_profile_name};
 use database_backup_operations::keychain::Keychain;
 use serde::Serialize;
 
@@ -148,19 +148,8 @@ fn validate(engine: EngineArg, connection: &ConnectionArgs) -> Result<(), ExitCo
     result.map_err(|error| fail(exit::INVALID_INPUT, &error.to_string()))
 }
 
-fn is_valid_name(name: &str) -> bool {
-    name.len() <= 64
-        && name
-            .as_bytes()
-            .first()
-            .is_some_and(u8::is_ascii_alphanumeric)
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
-}
-
 fn valid_name(name: &str) -> Result<(), ExitCode> {
-    if !is_valid_name(name) {
+    if !is_valid_profile_name(name) {
         return Err(fail(
             exit::INVALID_INPUT,
             "o nome do perfil deve ter até 64 caracteres, começar com letra ou número e conter apenas letras ASCII, números, -, _ ou .",
@@ -182,7 +171,7 @@ pub fn list_all() -> Result<Vec<ConnectionProfile>, ExitCode> {
 }
 
 pub fn exists(name: &str) -> Result<bool, ExitCode> {
-    if !is_valid_name(name) {
+    if !is_valid_profile_name(name) {
         return Ok(false);
     }
     history()?

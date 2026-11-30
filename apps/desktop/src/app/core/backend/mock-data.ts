@@ -1,4 +1,12 @@
-import { Connection, HistoryItem, Settings } from './backend.models';
+import {
+  Connection,
+  ConnectionTest,
+  DATABASE_ENGINES,
+  EngineCapabilities,
+  HistoryItem,
+  ServerEngine,
+  Settings,
+} from './backend.models';
 
 export const MOCK_CONNECTIONS: readonly Connection[] = [
   {
@@ -8,6 +16,9 @@ export const MOCK_CONNECTIONS: readonly Connection[] = [
     port: 5432,
     database: 'my_database',
     user: 'postgres',
+    tls: 'auto',
+    authDatabase: null,
+    validated: true,
   },
   {
     name: 'loja',
@@ -16,14 +27,20 @@ export const MOCK_CONNECTIONS: readonly Connection[] = [
     port: 3306,
     database: 'loja',
     user: 'backup',
+    tls: 'auto',
+    authDatabase: null,
+    validated: true,
   },
   {
     name: 'blog',
     engine: 'mariadb',
-    host: 'localhost',
+    host: 'db.interno',
     port: 3307,
     database: 'blog',
     user: 'backup',
+    tls: 'verify-full',
+    authDatabase: null,
+    validated: false,
   },
   {
     name: 'eventos',
@@ -32,9 +49,25 @@ export const MOCK_CONNECTIONS: readonly Connection[] = [
     port: 27017,
     database: 'eventos',
     user: 'backup',
+    tls: 'auto',
+    authDatabase: 'admin',
+    validated: true,
   },
   { name: 'app-local', engine: 'sqlite', path: './data/app.db' },
 ];
+
+export const MOCK_TOOLS: Record<ServerEngine, string> = {
+  postgresql: 'pg_dump / pg_restore',
+  mysql: 'mysqldump / mysql',
+  mariadb: 'mariadb-dump / mariadb',
+  mongodb: 'mongodump / mongorestore',
+};
+
+export function mockConnectionTest(engine: ServerEngine): ConnectionTest {
+  return { serverVersion: '16.4', tools: MOCK_TOOLS[engine], toolVersion: '16.4', runner: 'native' };
+}
+
+export const MOCK_SQLITE_FILE = './data/escolhido.sqlite3';
 
 export const MOCK_HISTORY: readonly HistoryItem[] = [
   {
@@ -110,3 +143,26 @@ export const MOCK_HISTORY: readonly HistoryItem[] = [
 ];
 
 export const MOCK_SETTINGS: Settings = { runner: 'native', backupDirectory: './backups/' };
+
+export const MOCK_CAPABILITIES: readonly EngineCapabilities[] = DATABASE_ENGINES.map<EngineCapabilities>(
+  (engine) => ({
+    engine,
+    capabilities: [
+      { operation: 'connection_test', support: engine === 'sqlite' ? 'unsupported' : 'supported' },
+      { operation: 'full_backup', support: 'supported' },
+      { operation: 'verify', support: 'supported' },
+      { operation: 'restore', support: 'supported' },
+      {
+        operation: 'restore_overwrite',
+        support: engine === 'postgresql' || engine === 'sqlite' ? 'supported' : 'unsupported',
+      },
+      { operation: 'selective_restore', support: 'unsupported' },
+      { operation: 'incremental_backup', support: 'unsupported' },
+      { operation: 'differential_backup', support: 'unsupported' },
+      { operation: 'point_in_time_recovery', support: 'unsupported' },
+      { operation: 'compression', support: 'supported' },
+      { operation: 'encryption', support: 'supported' },
+      { operation: 'docker_runner', support: engine === 'sqlite' ? 'unsupported' : 'supported' },
+    ],
+  }),
+);

@@ -24,7 +24,10 @@ const MIGRATIONS: &[M<'static>] = &[
     M::up(include_str!("../migrations/0006_mariadb.sql")).foreign_key_check(),
     M::up(include_str!("../migrations/0007_profile_keyring.sql")),
     M::up(include_str!("../migrations/0008_settings.sql")),
+    M::up(include_str!("../migrations/0009_desktop_profiles.sql")),
 ];
+
+pub const MAX_PROFILE_NAME_BYTES: usize = 64;
 
 #[derive(Debug, Error)]
 pub enum HistoryError {
@@ -64,6 +67,24 @@ pub struct ConnectionProfile {
     pub auth_database: Option<String>,
     pub password_file: Option<String>,
     pub keyring: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SqliteProfile {
+    pub name: String,
+    pub path: String,
+}
+
+#[must_use]
+pub fn is_valid_profile_name(name: &str) -> bool {
+    name.len() <= MAX_PROFILE_NAME_BYTES
+        && name
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphanumeric)
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -302,6 +323,61 @@ impl History {
             .conn
             .execute("DELETE FROM profiles WHERE name = ?1", [name])?
             != 0)
+    }
+
+    pub fn add_sqlite_profile(&self, profile: &SqliteProfile) -> Result<(), HistoryError> {
+        let inserted = self.conn.execute(
+            "INSERT INTO sqlite_profiles (name, path) VALUES (?1, ?2)
+             ON CONFLICT(name) DO NOTHING",
+            params![profile.name, profile.path],
+        )?;
+        if inserted == 0 {
+            return Err(HistoryError::ProfileExists(profile.name.clone()));
+        }
+        Ok(())
+    }
+
+    pub fn get_sqlite_profile(&self, name: &str) -> Result<Option<SqliteProfile>, HistoryError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT name, path FROM sqlite_profiles WHERE name = ?1",
+                [name],
+                sqlite_profile_from_row,
+            )
+            .optional()?)
+    }
+
+    pub fn list_sqlite_profiles(&self) -> Result<Vec<SqliteProfile>, HistoryError> {
+        let mut statement = self
+            .conn
+            .prepare("SELECT name, path FROM sqlite_profiles ORDER BY name")?;
+        let rows = statement.query_map([], sqlite_profile_from_row)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn remove_sqlite_profile(&self, name: &str) -> Result<bool, HistoryError> {
+        Ok(self
+            .conn
+            .execute("DELETE FROM sqlite_profiles WHERE name = ?1", [name])?
+            != 0)
+    }
+
+    pub fn mark_profile_validated(&self, name: &str) -> Result<(), HistoryError> {
+        self.conn.execute(
+            "INSERT INTO profile_validations (name, validated_at) VALUES (?1, ?2)
+             ON CONFLICT(name) DO UPDATE SET validated_at = excluded.validated_at",
+            params![name, now()?],
+        )?;
+        Ok(())
+    }
+
+    pub fn validated_profiles(&self) -> Result<Vec<String>, HistoryError> {
+        let mut statement = self
+            .conn
+            .prepare("SELECT name FROM profile_validations ORDER BY name")?;
+        let rows = statement.query_map([], |row| row.get(0))?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     pub fn settings(&self) -> Result<Vec<(String, String)>, HistoryError> {
@@ -651,6 +727,13 @@ fn profile_from_row(row: &Row<'_>) -> rusqlite::Result<ConnectionProfile> {
         auth_database: row.get(7)?,
         password_file: row.get(8)?,
         keyring: row.get(9)?,
+    })
+}
+
+fn sqlite_profile_from_row(row: &Row<'_>) -> rusqlite::Result<SqliteProfile> {
+    Ok(SqliteProfile {
+        name: row.get(0)?,
+        path: row.get(1)?,
     })
 }
 
@@ -1252,6 +1335,75 @@ mod tests {
             .execute("DELETE FROM connections", [])
             .expect("apagar conexões");
         assert_eq!(count("backup_jobs"), 0, "a FK em cascata continua ativa");
+    }
+
+    fn server_profile(name: &str) -> ConnectionProfile {
+        ConnectionProfile {
+            name: name.to_owned(),
+            engine: "postgres".to_owned(),
+            host: "localhost".to_owned(),
+            port: 5432,
+            database_name: "app".to_owned(),
+            username: "backup".to_owned(),
+            tls: "auto".to_owned(),
+            auth_database: None,
+            password_file: None,
+            keyring: true,
+        }
+    }
+
+    #[test]
+    fn sqlite_and_server_profiles_never_share_a_name() {
+        let (_dir, _path, history) = temp_history();
+        let file = SqliteProfile {
+            name: "local".to_owned(),
+            path: "/data/app.sqlite3".to_owned(),
+        };
+        history.add_sqlite_profile(&file).unwrap();
+        assert!(matches!(
+            history.add_profile(&server_profile("local")),
+            Err(HistoryError::ProfileExists(_))
+        ));
+        assert!(history.get_profile("local").unwrap().is_none());
+
+        history.add_profile(&server_profile("prod")).unwrap();
+        let clash = SqliteProfile {
+            name: "prod".to_owned(),
+            path: "/data/other.sqlite3".to_owned(),
+        };
+        assert!(matches!(
+            history.add_sqlite_profile(&clash),
+            Err(HistoryError::ProfileExists(_))
+        ));
+        assert_eq!(history.list_sqlite_profiles().unwrap(), [file]);
+        assert!(history.remove_sqlite_profile("local").unwrap());
+        assert!(!history.remove_sqlite_profile("local").unwrap());
+    }
+
+    #[test]
+    fn validation_is_kept_per_profile_and_removed_with_it() {
+        let (_dir, _path, history) = temp_history();
+        history.add_profile(&server_profile("prod")).unwrap();
+        history.add_profile(&server_profile("staging")).unwrap();
+        history.mark_profile_validated("prod").unwrap();
+        history.mark_profile_validated("prod").unwrap();
+        assert_eq!(history.validated_profiles().unwrap(), ["prod"]);
+        assert!(matches!(
+            history.mark_profile_validated("missing"),
+            Err(HistoryError::Sqlite(_))
+        ));
+
+        assert!(history.remove_profile("prod").unwrap());
+        assert!(history.validated_profiles().unwrap().is_empty());
+    }
+
+    #[test]
+    fn profile_names_follow_the_cli_rules() {
+        assert!(is_valid_profile_name("prod-db_1.local"));
+        assert!(!is_valid_profile_name(""));
+        assert!(!is_valid_profile_name("-prod"));
+        assert!(!is_valid_profile_name("prod db"));
+        assert!(!is_valid_profile_name(&"a".repeat(MAX_PROFILE_NAME_BYTES + 1)));
     }
 
     #[test]

@@ -1,6 +1,10 @@
 const COMMANDS: &[&str] = &[
     "history_list",
     "connections_list",
+    "connections_add",
+    "connections_test",
+    "connections_remove",
+    "engines_capabilities",
     "settings_get",
     "settings_set",
 ];
