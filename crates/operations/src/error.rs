@@ -21,6 +21,7 @@ pub enum ErrorCode {
     BackupCorrupted,
     ChecksumMissing,
     BackupIncompatible,
+    AgeKeyMismatch,
     RestoreFailed,
     ConfirmationRequired,
     KeychainUnavailable,
@@ -28,7 +29,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::InvalidInput,
         Self::AuthFailed,
         Self::DatabaseNotFound,
@@ -43,6 +44,7 @@ impl ErrorCode {
         Self::BackupCorrupted,
         Self::ChecksumMissing,
         Self::BackupIncompatible,
+        Self::AgeKeyMismatch,
         Self::RestoreFailed,
         Self::ConfirmationRequired,
         Self::KeychainUnavailable,
@@ -65,6 +67,7 @@ impl ErrorCode {
             Self::BackupCorrupted => "backup_corrupted",
             Self::ChecksumMissing => "checksum_missing",
             Self::BackupIncompatible => "backup_incompatible",
+            Self::AgeKeyMismatch => "age_key_mismatch",
             Self::RestoreFailed => "restore_failed",
             Self::ConfirmationRequired => "confirmation_required",
             Self::KeychainUnavailable => "keychain_unavailable",
@@ -174,10 +177,11 @@ mod tests {
             ErrorCode::BackupCorrupted => 11,
             ErrorCode::ChecksumMissing => 12,
             ErrorCode::BackupIncompatible => 13,
-            ErrorCode::RestoreFailed => 14,
-            ErrorCode::ConfirmationRequired => 15,
-            ErrorCode::KeychainUnavailable => 16,
-            ErrorCode::Internal => 17,
+            ErrorCode::AgeKeyMismatch => 14,
+            ErrorCode::RestoreFailed => 15,
+            ErrorCode::ConfirmationRequired => 16,
+            ErrorCode::KeychainUnavailable => 17,
+            ErrorCode::Internal => 18,
         }
     }
 

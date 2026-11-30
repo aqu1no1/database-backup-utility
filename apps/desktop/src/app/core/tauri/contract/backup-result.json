@@ -1,0 +1,8 @@
+{
+  "id": "bkp-1",
+  "file": "/srv/backups/prod/app-20261130T120000Z.dump",
+  "sizeBytes": 2048,
+  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "compressed": false,
+  "encrypted": true
+}

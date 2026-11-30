@@ -1,3 +1,4 @@
+pub mod backups;
 pub mod connections;
 
 use std::collections::BTreeMap;

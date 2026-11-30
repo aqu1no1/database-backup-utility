@@ -1,5 +1,9 @@
 import {
   AppError,
+  Artifact,
+  BACKUP_STAGES,
+  BackupResult,
+  BackupUpdate,
   CAPABILITY_OPERATIONS,
   Connection,
   ConnectionTest,
@@ -15,6 +19,7 @@ import {
   Settings,
   TLS_MODES,
   ToolRunner,
+  Verification,
 } from '../backend/backend.models';
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -152,6 +157,91 @@ export function parseCapabilities(value: unknown): readonly EngineCapabilities[]
       }),
     };
   });
+}
+
+function count(fields: Fields, key: string): number {
+  const value = fields[key];
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    throw malformed();
+  }
+  return value;
+}
+
+function optionalCount(fields: Fields, key: string): number | null {
+  return fields[key] === null ? null : count(fields, key);
+}
+
+export function parseBackupResult(value: unknown): BackupResult {
+  const fields = record(value);
+  return {
+    id: text(fields, 'id'),
+    file: text(fields, 'file'),
+    sizeBytes: count(fields, 'sizeBytes'),
+    sha256: text(fields, 'sha256'),
+    compressed: flag(fields, 'compressed'),
+    encrypted: flag(fields, 'encrypted'),
+  };
+}
+
+export function parseBackupEvent(value: unknown): BackupUpdate {
+  const fields = record(value);
+  if (fields['kind'] === 'bytes') {
+    return { kind: 'bytes', written: count(fields, 'written') };
+  }
+  if (fields['kind'] === 'stage') {
+    return { kind: 'stage', stage: oneOf(fields, 'stage', BACKUP_STAGES) };
+  }
+  throw malformed();
+}
+
+export function parseArtifacts(value: unknown): readonly Artifact[] {
+  return list(value).map((entry) => {
+    const fields = record(entry);
+    return {
+      id: text(fields, 'id'),
+      startedAt: text(fields, 'startedAt'),
+      status: oneOf(fields, 'status', STATUSES),
+      file: optionalText(fields, 'file'),
+      sizeBytes: optionalCount(fields, 'sizeBytes'),
+      compressed: flag(fields, 'compressed'),
+      encrypted: flag(fields, 'encrypted'),
+      errorCode: fields['errorCode'] === null ? null : oneOf(fields, 'errorCode', ERROR_CODES),
+    };
+  });
+}
+
+export function parseVerification(value: unknown): Verification {
+  const fields = record(value);
+  return {
+    id: text(fields, 'id'),
+    file: text(fields, 'file'),
+    sha256: text(fields, 'sha256'),
+    checksumVerified: flag(fields, 'checksumVerified'),
+    objects: count(fields, 'objects'),
+    tables: count(fields, 'tables'),
+    compressed: flag(fields, 'compressed'),
+    encrypted: flag(fields, 'encrypted'),
+    manifestVersion: optionalCount(fields, 'manifestVersion'),
+    createdAt: optionalText(fields, 'createdAt'),
+  };
+}
+
+export function parseFlag(value: unknown): boolean {
+  if (typeof value !== 'boolean') {
+    throw malformed();
+  }
+  return value;
+}
+
+export function parseText(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw malformed();
+  }
+  return value;
+}
+
+export function parseTexts(value: unknown): readonly string[] {
+  return list(value).map(parseText);
 }
 
 export function parseNothing(value: unknown): void {

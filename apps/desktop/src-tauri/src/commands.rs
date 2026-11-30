@@ -1,10 +1,14 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use database_backup_history::History;
 use database_backup_operations::desktop::{
-    self, BridgeError, HISTORY_LIMIT, HistoryItem, Settings, connections,
+    self, BridgeError, HISTORY_LIMIT, HistoryItem, Settings, backups, connections,
 };
 use database_backup_operations::keychain::Keychain;
+use database_backup_operations::{Progress, ProgressSink};
+use tauri::State;
+use tauri::ipc::Channel;
 
 async fn with_history<T, F>(task: F) -> Result<T, BridgeError>
 where
@@ -64,4 +68,46 @@ pub async fn settings_get() -> Result<Settings, BridgeError> {
 #[tauri::command]
 pub async fn settings_set(settings: Settings) -> Result<Settings, BridgeError> {
     with_history(move |history, _| desktop::save_settings(history, settings)).await
+}
+
+#[tauri::command]
+pub async fn artifacts_list(connection: String) -> Result<Vec<backups::Artifact>, BridgeError> {
+    backups::artifacts(history_path()?, connection).await
+}
+
+#[tauri::command]
+pub async fn backup_start(
+    request: backups::BackupRequest,
+    on_event: Channel<backups::BackupEvent>,
+    running: State<'_, backups::Running>,
+) -> Result<backups::BackupResult, BridgeError> {
+    let guard = running.begin()?;
+    let sink: Arc<dyn ProgressSink> = Arc::new(move |progress: Progress| {
+        let _ = on_event.send(backups::BackupEvent::from(progress));
+    });
+    let path = history_path()?;
+    backups::start(path, Keychain::system(), request, guard.cancellation(), sink).await
+}
+
+#[tauri::command]
+pub fn backup_cancel(running: State<'_, backups::Running>) -> bool {
+    running.cancel()
+}
+
+#[tauri::command]
+pub async fn backup_verify(
+    id: String,
+    identity: Option<String>,
+) -> Result<backups::Verification, BridgeError> {
+    backups::verify(history_path()?, id, identity).await
+}
+
+#[tauri::command]
+pub async fn keys_generate(path: String) -> Result<String, BridgeError> {
+    backups::generate_key(path).await
+}
+
+#[tauri::command]
+pub async fn keys_public(path: String) -> Result<Vec<String>, BridgeError> {
+    backups::public_keys(path).await
 }

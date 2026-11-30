@@ -1,7 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { AppError, ERROR_CODES } from '../backend/backend.models';
-import { NewConnection } from '../backend/backend.models';
+import { BackupUpdate, NewConnection } from '../backend/backend.models';
+import artifacts from './contract/artifacts.json';
+import backupEvents from './contract/backup-events.json';
+import backupResult from './contract/backup-result.json';
 import capabilities from './contract/capabilities.json';
 import connectionTest from './contract/connection-test.json';
 import connections from './contract/connections.json';
@@ -9,7 +12,14 @@ import errorCodes from './contract/error-codes.json';
 import history from './contract/history.json';
 import newConnection from './contract/new-connection.json';
 import settings from './contract/settings.json';
-import { TAURI_INVOKE, TauriBackend, TauriInvoke } from './tauri-backend';
+import verification from './contract/verification.json';
+import {
+  EventChannel,
+  TAURI_CHANNEL,
+  TAURI_INVOKE,
+  TauriBackend,
+  TauriInvoke,
+} from './tauri-backend';
 
 interface Call {
   readonly command: string;
@@ -19,14 +29,21 @@ interface Call {
 describe('TauriBackend', () => {
   let calls: Call[];
 
-  function backend(respond: (command: string) => Promise<unknown>): TauriBackend {
+  function backend(
+    respond: (command: string, args?: Record<string, unknown>) => Promise<unknown>,
+  ): TauriBackend {
     calls = [];
     const invoke: TauriInvoke = (command, args) => {
       calls.push({ command, args });
-      return respond(command);
+      return respond(command, args);
     };
+    const channel = (): EventChannel => ({ onmessage: () => undefined });
     TestBed.configureTestingModule({
-      providers: [TauriBackend, { provide: TAURI_INVOKE, useValue: invoke }],
+      providers: [
+        TauriBackend,
+        { provide: TAURI_INVOKE, useValue: invoke },
+        { provide: TAURI_CHANNEL, useValue: channel },
+      ],
     });
     return TestBed.inject(TauriBackend);
   }
@@ -82,6 +99,69 @@ describe('TauriBackend', () => {
       ['connections_remove', { name: 'development' }],
       ['engines_capabilities', undefined],
       ['plugin:dialog|open', { options: { multiple: false, directory: false } }],
+    ]);
+  });
+
+  it('streams backup progress from the channel and ends with the result', async () => {
+    const tauri = backend(async (command, args) => {
+      const channel = args?.['onEvent'] as EventChannel;
+      for (const event of backupEvents) {
+        channel.onmessage(event);
+      }
+      return backupResult;
+    });
+    const updates: BackupUpdate[] = [];
+    const request = { connection: 'prod', compress: false, recipients: [], recipientsFile: null };
+
+    await new Promise<void>((resolve, reject) =>
+      tauri.startBackup(request).subscribe({
+        next: (update) => updates.push(update),
+        error: reject,
+        complete: resolve,
+      }),
+    );
+
+    expect(updates).toEqual([...backupEvents, { kind: 'done', result: backupResult }]);
+    expect(calls[0]?.command).toBe('backup_start');
+    expect(calls[0]?.args?.['request']).toEqual(request);
+  });
+
+  it('turns a failed backup into an AppError', async () => {
+    const tauri = backend(() => Promise.reject({ code: 'backup_failed', params: {} }));
+
+    await expect(
+      firstValueFrom(
+        tauri.startBackup({ connection: 'prod', compress: false, recipients: [], recipientsFile: null }),
+      ),
+    ).rejects.toEqual(new AppError('backup_failed'));
+  });
+
+  it('reads artifacts, verification and keys in the Rust shape', async () => {
+    const responses: Record<string, unknown> = {
+      artifacts_list: artifacts,
+      backup_verify: verification,
+      backup_cancel: true,
+      keys_generate: 'age1chave',
+      keys_public: ['age1chave'],
+      'plugin:dialog|save': '/home/user/backup.key',
+    };
+    const tauri = backend(async (command) => responses[command]);
+
+    expect(await firstValueFrom(tauri.listArtifacts('prod'))).toEqual(artifacts);
+    expect(await firstValueFrom(tauri.verifyBackup('bkp-1', '/home/user/backup.key'))).toEqual(
+      verification,
+    );
+    expect(await firstValueFrom(tauri.cancelBackup())).toBe(true);
+    expect(await firstValueFrom(tauri.generateKey('/home/user/backup.key'))).toBe('age1chave');
+    expect(await firstValueFrom(tauri.publicKeys('/home/user/backup.key'))).toEqual(['age1chave']);
+    expect(await firstValueFrom(tauri.chooseSaveFile())).toBe('/home/user/backup.key');
+    expect(calls.map(({ command, args }) => [command, args])).toEqual([
+      ['artifacts_list', { connection: 'prod' }],
+      ['backup_verify', { id: 'bkp-1', identity: '/home/user/backup.key' }],
+      ['backup_cancel', undefined],
+      ['keys_generate', { path: '/home/user/backup.key' }],
+      ['keys_public', { path: '/home/user/backup.key' }],
+      ['plugin:dialog|save', { options: {} }],
     ]);
   });
 

@@ -628,7 +628,8 @@ fn exit_code(code: ErrorCode) -> u8 {
         | ErrorCode::BackupMissing
         | ErrorCode::BackupCorrupted
         | ErrorCode::ChecksumMissing
-        | ErrorCode::BackupIncompatible => exit::INVALID_ARCHIVE,
+        | ErrorCode::BackupIncompatible
+        | ErrorCode::AgeKeyMismatch => exit::INVALID_ARCHIVE,
         ErrorCode::RestoreFailed => exit::RESTORE_FAILED,
         ErrorCode::ConfirmationRequired => exit::CONFIRMATION_REQUIRED,
     }

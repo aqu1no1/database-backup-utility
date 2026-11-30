@@ -1,4 +1,5 @@
 import {
+  Artifact,
   Connection,
   ConnectionTest,
   DATABASE_ENGINES,
@@ -6,6 +7,7 @@ import {
   HistoryItem,
   ServerEngine,
   Settings,
+  Verification,
 } from './backend.models';
 
 export const MOCK_CONNECTIONS: readonly Connection[] = [
@@ -166,3 +168,68 @@ export const MOCK_CAPABILITIES: readonly EngineCapabilities[] = DATABASE_ENGINES
     ],
   }),
 );
+
+export const MOCK_PUBLIC_KEY = 'age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p';
+export const MOCK_KEY_FILE = '/home/user/.config/dbu/identidade.txt';
+
+export const MOCK_ARTIFACTS: Readonly<Record<string, readonly Artifact[]>> = {
+  development: [
+    {
+      id: 'bkp_01JC7Q3M8Z',
+      startedAt: '2026-10-20T14:25:00-03:00',
+      status: 'verified',
+      file: '/home/user/backups/development/my_database-20261020T172500Z.dump.age',
+      sizeBytes: 1_288_490_189,
+      compressed: false,
+      encrypted: true,
+      errorCode: null,
+    },
+    {
+      id: 'bkp_01JC6N2K4D',
+      startedAt: '2026-10-19T22:05:00-03:00',
+      status: 'failed',
+      file: null,
+      sizeBytes: null,
+      compressed: false,
+      encrypted: false,
+      errorCode: 'backup_failed',
+    },
+    {
+      id: 'bkp_01JC5H9W1T',
+      startedAt: '2026-10-18T14:25:00-03:00',
+      status: 'verified',
+      file: '/home/user/backups/development/my_database-20261018T172500Z.dump',
+      sizeBytes: 1_234_567_890,
+      compressed: false,
+      encrypted: false,
+      errorCode: null,
+    },
+  ],
+  loja: [
+    {
+      id: 'bkp_01JC7P1F6R',
+      startedAt: '2026-10-20T13:40:00-03:00',
+      status: 'verified',
+      file: '/home/user/backups/loja/loja-20261020T164000Z.sql.zst',
+      sizeBytes: 48_234_496,
+      compressed: true,
+      encrypted: false,
+      errorCode: null,
+    },
+  ],
+};
+
+export function mockVerification(artifact: Artifact): Verification {
+  return {
+    id: artifact.id,
+    file: artifact.file ?? '',
+    sha256: 'a'.repeat(64),
+    checksumVerified: true,
+    objects: 42,
+    tables: 12,
+    compressed: artifact.compressed,
+    encrypted: artifact.encrypted,
+    manifestVersion: artifact.compressed || artifact.encrypted ? 3 : 2,
+    createdAt: artifact.startedAt,
+  };
+}

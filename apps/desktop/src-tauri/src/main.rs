@@ -2,9 +2,12 @@
 
 mod commands;
 
+use database_backup_operations::desktop::backups::Running;
+
 fn main() -> tauri::Result<()> {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(Running::default())
         .invoke_handler(tauri::generate_handler![
             commands::history_list,
             commands::connections_list,
@@ -12,6 +15,12 @@ fn main() -> tauri::Result<()> {
             commands::connections_test,
             commands::connections_remove,
             commands::engines_capabilities,
+            commands::artifacts_list,
+            commands::backup_start,
+            commands::backup_cancel,
+            commands::backup_verify,
+            commands::keys_generate,
+            commands::keys_public,
             commands::settings_get,
             commands::settings_set
         ])

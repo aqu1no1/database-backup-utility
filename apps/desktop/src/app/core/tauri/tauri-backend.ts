@@ -1,16 +1,23 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import { Observable, catchError, defer, from, map, throwError } from 'rxjs';
 import { Backend } from '../backend/backend';
 import {
+  Artifact,
+  BackupRequest,
+  BackupUpdate,
   Connection,
   ConnectionTest,
   EngineCapabilities,
   HistoryItem,
   NewConnection,
   Settings,
+  Verification,
 } from '../backend/backend.models';
 import {
+  parseArtifacts,
+  parseBackupEvent,
+  parseBackupResult,
   parseCapabilities,
   parseChosenFile,
   parseConnection,
@@ -18,7 +25,11 @@ import {
   parseConnections,
   parseHistory,
   parseNothing,
+  parseFlag,
   parseSettings,
+  parseText,
+  parseTexts,
+  parseVerification,
   toAppError,
 } from './tauri-contract';
 
@@ -29,9 +40,19 @@ export const TAURI_INVOKE = new InjectionToken<TauriInvoke>('TauriInvoke', {
   factory: () => (command, args) => invoke(command, args),
 });
 
+export interface EventChannel {
+  onmessage: (message: unknown) => void;
+}
+
+export const TAURI_CHANNEL = new InjectionToken<() => EventChannel>('TauriChannel', {
+  providedIn: 'root',
+  factory: () => () => new Channel<unknown>(),
+});
+
 @Injectable()
 export class TauriBackend implements Backend {
   private readonly invoke = inject(TAURI_INVOKE);
+  private readonly channel = inject(TAURI_CHANNEL);
 
   listConnections(): Observable<readonly Connection[]> {
     return this.call('connections_list', parseConnections);
@@ -57,6 +78,54 @@ export class TauriBackend implements Backend {
     return this.call('plugin:dialog|open', parseChosenFile, {
       options: { multiple: false, directory: false },
     });
+  }
+
+  chooseSaveFile(): Observable<string | null> {
+    return this.call('plugin:dialog|save', parseChosenFile, { options: {} });
+  }
+
+  listArtifacts(connection: string): Observable<readonly Artifact[]> {
+    return this.call('artifacts_list', parseArtifacts, { connection });
+  }
+
+  startBackup(request: BackupRequest): Observable<BackupUpdate> {
+    return new Observable<BackupUpdate>((subscriber) => {
+      const onEvent = this.channel();
+      onEvent.onmessage = (message) => {
+        try {
+          subscriber.next(parseBackupEvent(message));
+        } catch (error: unknown) {
+          subscriber.error(toAppError(error));
+        }
+      };
+      this.invoke('backup_start', { request, onEvent }).then(
+        (value) => {
+          try {
+            subscriber.next({ kind: 'done', result: parseBackupResult(value) });
+            subscriber.complete();
+          } catch (error: unknown) {
+            subscriber.error(toAppError(error));
+          }
+        },
+        (error: unknown) => subscriber.error(toAppError(error)),
+      );
+    });
+  }
+
+  cancelBackup(): Observable<boolean> {
+    return this.call('backup_cancel', parseFlag);
+  }
+
+  verifyBackup(id: string, identity: string | null): Observable<Verification> {
+    return this.call('backup_verify', parseVerification, { id, identity });
+  }
+
+  generateKey(path: string): Observable<string> {
+    return this.call('keys_generate', parseText, { path });
+  }
+
+  publicKeys(path: string): Observable<readonly string[]> {
+    return this.call('keys_public', parseTexts, { path });
   }
 
   listHistory(): Observable<readonly HistoryItem[]> {
