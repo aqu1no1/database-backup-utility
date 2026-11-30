@@ -12,6 +12,7 @@ database-backup-core.workspace = true
 database-backup-history.workspace = true
 database-backup-storage.workspace = true
 keyring-core.workspace = true
+serde.workspace = true
 thiserror.workspace = true
 time.workspace = true
 tokio.workspace = true
@@ -28,6 +29,7 @@ windows-native-keyring-store.workspace = true
 
 [dev-dependencies]
 rusqlite.workspace = true
+serde_json.workspace = true
 tempfile.workspace = true
 
 [lints]
