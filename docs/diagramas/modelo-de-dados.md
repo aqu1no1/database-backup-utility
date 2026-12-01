@@ -1,7 +1,7 @@
 # Modelo do histórico interno
 
 Schema aplicado pelas migrations `crates/history/migrations/0001_initial.sql`, `0002_restores.sql`,
-`0003_restore_checksum_verified.sql`, `0004_restore_targets.sql`, `0005_profiles.sql`, `0006_mariadb.sql`, `0007_profile_keyring.sql` e `0008_settings.sql`. Datas em UTC no formato RFC 3339 e IDs UUID v7.
+`0003_restore_checksum_verified.sql`, `0004_restore_targets.sql`, `0005_profiles.sql`, `0006_mariadb.sql`, `0007_profile_keyring.sql`, `0008_settings.sql` e `0009_desktop_profiles.sql`. Datas em UTC no formato RFC 3339 e IDs UUID v7.
 
 ```mermaid
 erDiagram
@@ -9,6 +9,7 @@ erDiagram
     BACKUP_JOBS ||--o{ BACKUP_EXECUTIONS : executa
     BACKUP_EXECUTIONS ||--o{ BACKUP_ARTIFACTS : gera
     BACKUP_ARTIFACTS |o--o{ RESTORE_EXECUTIONS : restaurado_em
+    PROFILES ||--o| PROFILE_VALIDATIONS : validado_em
     CONNECTIONS {
         text id PK
         text display_name UK
@@ -80,6 +81,14 @@ erDiagram
         text key PK
         text value
     }
+    FILE_PROFILES {
+        text name PK
+        text path
+    }
+    PROFILE_VALIDATIONS {
+        text name PK
+        text validated_at
+    }
 ```
 
 | Tabela | Guarda |
@@ -91,6 +100,8 @@ erDiagram
 | `restore_executions` | Cada restore: arquivo de origem (e o artefato, quando conhecido), se o checksum foi conferido com uma referência (`checksum_verified = 0` quando veio de `--allow-unverified`), destino sem senha, modo `create`/`overwrite`, banco anterior mantido, status, duração e erro saneado. |
 | `profiles` | Perfis de conexão do `dbu connection add`, sem relação com as outras tabelas. `password_file` é só o caminho do arquivo de senha; `keyring` (0 ou 1) marca que a senha está no keychain do sistema, nunca junto com `password_file`; `auth_database` só existe no MongoDB. |
 | `settings` | Configurações do desktop (`runner` e `backup_directory`), uma linha por chave; outras chaves são recusadas. |
+| `file_profiles` | Conexões SQLite salvas pelo desktop: só o nome e o caminho absoluto do arquivo. Um nome nunca existe aqui e em `profiles` ao mesmo tempo (triggers ignoram o insert duplicado). |
+| `profile_validations` | Quando o último teste de um perfil de servidor passou (status "Validada" no desktop). Some junto com o perfil. |
 
 - Tabelas `STRICT`, chaves estrangeiras ativas e `ON DELETE CASCADE`.
 - Nenhuma coluna guarda senha ou token; um teste verifica isso (`profiles.password_file` é um caminho, a única exceção ao nome).

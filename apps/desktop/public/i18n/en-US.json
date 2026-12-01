@@ -111,6 +111,138 @@
     "saveErrorHelp": "The previous value was kept.",
     "retry": "Try again"
   },
+  "connections": {
+    "overline": "Saved connections: {{ count }}",
+    "title": "Connections",
+    "new": "New connection",
+    "test": "Test connection",
+    "viewBackups": "View backups",
+    "remove": "Remove",
+    "removeLabel": "Remove the connection {{ name }}",
+    "status": {
+      "validated": "Validated",
+      "untested": "Not tested",
+      "file": "Local file"
+    },
+    "user": "user {{ user }}",
+    "auth": "auth {{ database }}",
+    "tlsLabel": "TLS {{ mode }}",
+    "tls": {
+      "auto": "Automatic",
+      "disable": "Disabled",
+      "verify-full": "Verified"
+    },
+    "tlsHint": {
+      "auto": "Default. Skips TLS only on localhost.",
+      "disable": "Never uses TLS.",
+      "verify-full": "TLS with a validated certificate."
+    },
+    "runner": {
+      "native": "native",
+      "docker": "Docker"
+    },
+    "sqliteNote": "SQLite connections point to a local file and have no connection test.",
+    "empty": "No connections saved yet.",
+    "loading": "Loading the connections…",
+    "loadError": "Could not read the connections",
+    "removeDialog": {
+      "title": "Remove the connection {{ name }}?",
+      "description": "The password saved in the keychain is deleted too. Existing backups stay on disk.",
+      "confirm": "Remove",
+      "cancel": "Cancel"
+    },
+    "removeError": "Could not remove the connection",
+    "form": {
+      "title": "New connection",
+      "back": "Connections",
+      "type": "Database type",
+      "name": "Name",
+      "nameHelp": "Letters, numbers, -, _ or ., up to 64 characters.",
+      "database": "Database",
+      "host": "Host",
+      "port": "Port",
+      "user": "User",
+      "authDatabase": "Authentication database",
+      "authHelp": "Default: admin",
+      "password": "Password",
+      "passwordHelp": "Saved in the system keychain. Never shown or written to logs.",
+      "tls": "TLS",
+      "file": "Database file",
+      "noFile": "No file chosen",
+      "chooseFile": "Choose file…",
+      "changeFile": "Change…",
+      "sqliteNote": "SQLite uses only the file: no host, user, password or TLS, and no connection test.",
+      "mysqlNote": "MySQL and MariaDB do not mix: the test refuses a server of the other type.",
+      "cancel": "Cancel",
+      "saveWithoutTest": "Save without testing",
+      "testAndSave": "Test and save",
+      "save": "Save",
+      "saving": "Saving the connection…",
+      "testing": "Testing the connection…",
+      "saveError": "Could not save the connection",
+      "errors": {
+        "required": "Required field.",
+        "name": "Start with a letter or number and use only letters, numbers, -, _ or .",
+        "nameTaken": "A connection with this name already exists.",
+        "port": "Use a port between 1 and 65535.",
+        "invalid": "Value refused. Check it and try again.",
+        "file": "Choose the database file."
+      }
+    },
+    "failure": {
+      "title": "Connection error",
+      "heading": "Could not connect",
+      "passwordNote": "The password you typed is not shown in this message or in the logs.",
+      "edit": "Edit connection",
+      "retry": "Test again",
+      "back": "Back to connections",
+      "text": {
+        "auth_failed": "The server refused the credentials of user {{ user }} at {{ address }}.",
+        "database_not_found": "The database {{ database }} does not exist at {{ address }}.",
+        "unreachable": "No answer from {{ address }} within the time limit.",
+        "tls_failed": "Could not validate the certificate of {{ address }} (TLS: {{ tls }}).",
+        "tool_unavailable": "The backup tool was not found or does not match the server, and Docker is not available.",
+        "engine_mismatch": "The server at {{ address }} is not {{ engine }}."
+      }
+    },
+    "result": {
+      "title": "Connection validated",
+      "testing": "Testing the connection…",
+      "validated": "Connection validated",
+      "checks": "Checks",
+      "auth": "Authentication",
+      "authValue": "ok",
+      "query": "Simple query",
+      "server": "{{ engine }} server",
+      "typeConfirmed": "{{ server }} · type confirmed",
+      "tools": "{{ tools }} · {{ runner }} runner",
+      "tls": "TLS",
+      "capabilities": "What you can do with {{ engine }}",
+      "goBackups": "Go to backups",
+      "back": "Back to connections"
+    }
+  },
+  "capabilities": {
+    "operations": {
+      "connection_test": "Connection test",
+      "full_backup": "Full backup",
+      "verify": "Verification",
+      "restore": "Restore to a new database",
+      "restore_overwrite": "Restore overwriting the target",
+      "selective_restore": "Selective restore",
+      "incremental_backup": "Incremental backup",
+      "differential_backup": "Differential backup",
+      "point_in_time_recovery": "Point-in-time recovery",
+      "compression": "zstd compression",
+      "encryption": "age encryption",
+      "docker_runner": "Tools via Docker"
+    },
+    "support": {
+      "supported": "supported",
+      "planned": "planned",
+      "unsupported": "not supported"
+    }
+  },
   "errors": {
     "codeLabel": "error",
     "auth_failed": {

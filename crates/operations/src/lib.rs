@@ -4,6 +4,7 @@ mod output;
 mod progress;
 
 pub mod archive;
+pub mod connection;
 pub mod desktop;
 pub mod keychain;
 pub mod mongo;

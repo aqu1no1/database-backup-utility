@@ -111,6 +111,138 @@
     "saveErrorHelp": "O valor anterior foi mantido.",
     "retry": "Tentar de novo"
   },
+  "connections": {
+    "overline": "Conexões cadastradas: {{ count }}",
+    "title": "Conexões",
+    "new": "Nova conexão",
+    "test": "Testar conexão",
+    "viewBackups": "Ver backups",
+    "remove": "Remover",
+    "removeLabel": "Remover a conexão {{ name }}",
+    "status": {
+      "validated": "Validada",
+      "untested": "Não testada",
+      "file": "Arquivo local"
+    },
+    "user": "usuário {{ user }}",
+    "auth": "auth {{ database }}",
+    "tlsLabel": "TLS {{ mode }}",
+    "tls": {
+      "auto": "Automático",
+      "disable": "Desativado",
+      "verify-full": "Verificado"
+    },
+    "tlsHint": {
+      "auto": "Padrão. Dispensa TLS só em localhost.",
+      "disable": "Nunca usa TLS.",
+      "verify-full": "TLS com certificado validado."
+    },
+    "runner": {
+      "native": "nativo",
+      "docker": "Docker"
+    },
+    "sqliteNote": "Conexões SQLite apontam para um arquivo local e não têm teste de conexão.",
+    "empty": "Nenhuma conexão cadastrada ainda.",
+    "loading": "Carregando as conexões…",
+    "loadError": "Não foi possível ler as conexões",
+    "removeDialog": {
+      "title": "Remover a conexão {{ name }}?",
+      "description": "A senha guardada no keychain também é apagada. Os backups já feitos continuam no disco.",
+      "confirm": "Remover",
+      "cancel": "Cancelar"
+    },
+    "removeError": "Não foi possível remover a conexão",
+    "form": {
+      "title": "Nova conexão",
+      "back": "Conexões",
+      "type": "Tipo de banco",
+      "name": "Nome",
+      "nameHelp": "Letras, números, -, _ ou ., com até 64 caracteres.",
+      "database": "Banco",
+      "host": "Host",
+      "port": "Porta",
+      "user": "Usuário",
+      "authDatabase": "Banco de autenticação",
+      "authHelp": "Padrão: admin",
+      "password": "Senha",
+      "passwordHelp": "Fica guardada no keychain do sistema. Nunca é exibida nem registrada em logs.",
+      "tls": "TLS",
+      "file": "Arquivo do banco",
+      "noFile": "Nenhum arquivo escolhido",
+      "chooseFile": "Escolher arquivo…",
+      "changeFile": "Trocar…",
+      "sqliteNote": "SQLite usa só o arquivo: sem host, usuário, senha nem TLS, e sem teste de conexão.",
+      "mysqlNote": "MySQL e MariaDB não se misturam: o teste recusa um servidor do outro tipo.",
+      "cancel": "Cancelar",
+      "saveWithoutTest": "Salvar sem testar",
+      "testAndSave": "Testar e salvar",
+      "save": "Salvar",
+      "saving": "Salvando a conexão…",
+      "testing": "Testando a conexão…",
+      "saveError": "Não foi possível salvar a conexão",
+      "errors": {
+        "required": "Campo obrigatório.",
+        "name": "Comece com letra ou número e use só letras, números, -, _ ou .",
+        "nameTaken": "Já existe uma conexão com esse nome.",
+        "port": "Use uma porta entre 1 e 65535.",
+        "invalid": "Valor recusado. Confira e tente de novo.",
+        "file": "Escolha o arquivo do banco."
+      }
+    },
+    "failure": {
+      "title": "Erro de conexão",
+      "heading": "Não foi possível conectar",
+      "passwordNote": "A senha digitada não aparece nesta mensagem nem nos logs.",
+      "edit": "Editar conexão",
+      "retry": "Testar de novo",
+      "back": "Voltar às conexões",
+      "text": {
+        "auth_failed": "O servidor recusou as credenciais do usuário {{ user }} em {{ address }}.",
+        "database_not_found": "O banco {{ database }} não existe em {{ address }}.",
+        "unreachable": "Não houve resposta de {{ address }} dentro do tempo limite.",
+        "tls_failed": "Não foi possível validar o certificado de {{ address }} (TLS: {{ tls }}).",
+        "tool_unavailable": "A ferramenta de backup não foi encontrada ou é incompatível com o servidor, e o Docker não está disponível.",
+        "engine_mismatch": "O servidor em {{ address }} não é {{ engine }}."
+      }
+    },
+    "result": {
+      "title": "Conexão validada",
+      "testing": "Testando a conexão…",
+      "validated": "Conexão validada",
+      "checks": "Verificações",
+      "auth": "Autenticação",
+      "authValue": "ok",
+      "query": "Consulta simples",
+      "server": "Servidor {{ engine }}",
+      "typeConfirmed": "{{ server }} · tipo confirmado",
+      "tools": "{{ tools }} · executor {{ runner }}",
+      "tls": "TLS",
+      "capabilities": "O que dá para fazer com {{ engine }}",
+      "goBackups": "Ir para backups",
+      "back": "Voltar às conexões"
+    }
+  },
+  "capabilities": {
+    "operations": {
+      "connection_test": "Teste de conexão",
+      "full_backup": "Backup completo",
+      "verify": "Verificação",
+      "restore": "Restore em banco novo",
+      "restore_overwrite": "Restore sobrescrevendo o destino",
+      "selective_restore": "Restore seletivo",
+      "incremental_backup": "Backup incremental",
+      "differential_backup": "Backup diferencial",
+      "point_in_time_recovery": "Recuperação point-in-time",
+      "compression": "Compressão zstd",
+      "encryption": "Criptografia age",
+      "docker_runner": "Ferramentas via Docker"
+    },
+    "support": {
+      "supported": "suportado",
+      "planned": "planejado",
+      "unsupported": "não suportado"
+    }
+  },
   "errors": {
     "codeLabel": "erro",
     "auth_failed": {

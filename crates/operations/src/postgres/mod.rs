@@ -5,7 +5,7 @@ use database_backup_adapters::postgres::{PgTools, PgVersion, RunnerChoice};
 
 use crate::{ErrorCode, OperationError};
 
-async fn detect_tools(
+pub(crate) async fn detect_tools(
     runner: RunnerChoice,
     server_version: &str,
 ) -> Result<PgTools, OperationError> {

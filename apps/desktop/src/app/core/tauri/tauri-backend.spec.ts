@@ -1,9 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { AppError, ERROR_CODES } from '../backend/backend.models';
+import { NewConnection } from '../backend/backend.models';
+import capabilities from './contract/capabilities.json';
+import connectionTest from './contract/connection-test.json';
 import connections from './contract/connections.json';
 import errorCodes from './contract/error-codes.json';
 import history from './contract/history.json';
+import newConnection from './contract/new-connection.json';
 import settings from './contract/settings.json';
 import { TAURI_INVOKE, TauriBackend, TauriInvoke } from './tauri-backend';
 
@@ -55,6 +59,38 @@ describe('TauriBackend', () => {
     });
   });
 
+  it('sends a new connection in the shape the Rust command reads', async () => {
+    const responses: Record<string, unknown> = {
+      connections_add: connections[1],
+      connections_test: connectionTest,
+      connections_remove: null,
+      engines_capabilities: capabilities,
+      'plugin:dialog|open': '/home/user/app.sqlite3',
+    };
+    const tauri = backend(async (command) => responses[command]);
+
+    expect(await firstValueFrom(tauri.addConnection(newConnection as NewConnection))).toEqual(
+      connections[1],
+    );
+    expect(await firstValueFrom(tauri.testConnection('development'))).toEqual(connectionTest);
+    await firstValueFrom(tauri.removeConnection('development'));
+    expect(await firstValueFrom(tauri.listCapabilities())).toEqual(capabilities);
+    expect(await firstValueFrom(tauri.chooseFile())).toBe('/home/user/app.sqlite3');
+    expect(calls.map(({ command, args }) => [command, args])).toEqual([
+      ['connections_add', { connection: newConnection }],
+      ['connections_test', { name: 'development' }],
+      ['connections_remove', { name: 'development' }],
+      ['engines_capabilities', undefined],
+      ['plugin:dialog|open', { options: { multiple: false, directory: false } }],
+    ]);
+  });
+
+  it('returns no file when the dialog is closed', async () => {
+    const tauri = backend(async () => null);
+
+    expect(await firstValueFrom(tauri.chooseFile())).toBeNull();
+  });
+
   it('knows every error code the Rust side can send', () => {
     expect([...ERROR_CODES]).toEqual(errorCodes);
   });
@@ -81,10 +117,12 @@ describe('TauriBackend', () => {
     await expect(firstValueFrom(tauri.listHistory())).rejects.toEqual(new AppError('internal'));
   });
 
-  it('refuses connections with an invalid port or a file engine', async () => {
+  it('refuses connections with an invalid port, TLS or file', async () => {
     for (const connection of [
-      { ...connections[0], port: 70000 },
-      { ...connections[0], engine: 'sqlite' },
+      { ...connections[1], port: 70000 },
+      { ...connections[1], tls: 'maybe' },
+      { ...connections[1], validated: 'yes' },
+      { ...connections[0], path: undefined },
     ]) {
       const tauri = backend(async () => [connection]);
 

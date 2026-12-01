@@ -1,0 +1,128 @@
+<ng-container *transloco="let t">
+  <a routerLink="/connections" class="self-start text-sm text-fg-muted no-underline hover:text-fg">
+    <span aria-hidden="true">←</span> {{ t('connections.form.back') }}
+  </a>
+  <app-page-header
+    [title]="failure() ? t('connections.failure.title') : t('connections.form.title')"
+  />
+
+  @if (failure(); as error) {
+    @if (failedTarget(); as target) {
+      <app-connection-failure class="max-w-[860px]" [error]="error" [connection]="target">
+        <button appButton="secondary" type="button" (click)="failure.set(null)">
+          {{ t('connections.failure.edit') }}
+        </button>
+        <button appButton="primary" type="button" [disabled]="busy()" (click)="submit(true)">
+          {{ t('connections.failure.retry') }}
+        </button>
+      </app-connection-failure>
+    }
+  } @else {
+    <form
+      class="card flex max-w-[860px] flex-col gap-6 p-6"
+      novalidate
+      [formGroup]="form"
+      (ngSubmit)="submit(!isSqlite())"
+    >
+      <app-segmented
+        [label]="t('connections.form.type')"
+        [options]="engineOptions"
+        [value]="engine()"
+        (valueChange)="selectEngine($event)"
+      />
+      @if (isMysqlFamily()) {
+        <app-note>{{ t('connections.form.mysqlNote') }}</app-note>
+      }
+
+      <div class="grid gap-5 sm:grid-cols-2">
+        <app-field
+          [label]="t('connections.form.name')"
+          [help]="t('connections.form.nameHelp')"
+          [error]="fieldError('name', t)"
+        >
+          <input appControl mono type="text" autocomplete="off" formControlName="name" />
+        </app-field>
+        @if (!isSqlite()) {
+          <app-field [label]="t('connections.form.database')" [error]="fieldError('database', t)">
+            <input appControl mono type="text" autocomplete="off" formControlName="database" />
+          </app-field>
+          <app-field [label]="t('connections.form.host')" [error]="fieldError('host', t)">
+            <input appControl mono type="text" autocomplete="off" formControlName="host" />
+          </app-field>
+          <app-field [label]="t('connections.form.port')" [error]="fieldError('port', t)">
+            <input appControl mono type="number" min="1" max="65535" formControlName="port" />
+          </app-field>
+          <app-field [label]="t('connections.form.user')" [error]="fieldError('user', t)">
+            <input appControl mono type="text" autocomplete="off" formControlName="user" />
+          </app-field>
+          @if (engine() === 'mongodb') {
+            <app-field
+              [label]="t('connections.form.authDatabase')"
+              [help]="t('connections.form.authHelp')"
+              [error]="fieldError('authDatabase', t)"
+            >
+              <input appControl mono type="text" autocomplete="off" formControlName="authDatabase" />
+            </app-field>
+          }
+          <app-field
+            class="sm:col-span-2"
+            [label]="t('connections.form.password')"
+            [help]="t('connections.form.passwordHelp')"
+            [error]="fieldError('password', t)"
+          >
+            <input appControl type="password" autocomplete="new-password" formControlName="password" />
+          </app-field>
+        }
+      </div>
+
+      @if (isSqlite()) {
+        <div class="flex flex-col gap-2">
+          <app-file-picker
+            [label]="t('connections.form.file')"
+            [path]="path()"
+            [emptyLabel]="t('connections.form.noFile')"
+            [chooseLabel]="t('connections.form.chooseFile')"
+            [changeLabel]="t('connections.form.changeFile')"
+            (pick)="chooseFile()"
+          />
+          @if (fileError(t); as message) {
+            <span class="text-[13px] text-danger-fg">{{ message }}</span>
+          }
+        </div>
+        <app-note>{{ t('connections.form.sqliteNote') }}</app-note>
+      } @else {
+        <app-segmented
+          [label]="t('connections.form.tls')"
+          [options]="tlsOptions(t)"
+          [value]="tls()"
+          (valueChange)="tls.set($event)"
+        />
+      }
+
+      @if (saveError(); as error) {
+        <app-error-alert [title]="t('connections.form.saveError')" [error]="error" />
+      }
+      @if (busy()) {
+        <p role="status" class="m-0 text-sm text-fg-muted">
+          {{ mode() === 'testing' ? t('connections.form.testing') : t('connections.form.saving') }}
+        </p>
+      }
+
+      <div class="flex flex-wrap justify-end gap-3">
+        <a appButton="text" routerLink="/connections">{{ t('connections.form.cancel') }}</a>
+        @if (isSqlite()) {
+          <button appButton="primary" type="submit" [disabled]="busy()">
+            {{ t('connections.form.save') }}
+          </button>
+        } @else {
+          <button appButton="secondary" type="button" [disabled]="busy()" (click)="submit(false)">
+            {{ t('connections.form.saveWithoutTest') }}
+          </button>
+          <button appButton="primary" type="submit" [disabled]="busy()">
+            {{ t('connections.form.testAndSave') }}
+          </button>
+        }
+      </div>
+    </form>
+  }
+</ng-container>

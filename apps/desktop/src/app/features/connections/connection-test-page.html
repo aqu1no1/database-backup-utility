@@ -1,0 +1,84 @@
+<ng-container *transloco="let t">
+  <a routerLink="/connections" class="self-start text-sm text-fg-muted no-underline hover:text-fg">
+    <span aria-hidden="true">←</span> {{ t('connections.form.back') }}
+  </a>
+  <app-page-header
+    [overline]="name()"
+    [title]="result.error() ? t('connections.failure.title') : t('connections.result.title')"
+  />
+
+  @if (result.error()) {
+    @if (server(); as connection) {
+      <app-connection-failure
+        class="max-w-[860px]"
+        [error]="result.error()"
+        [connection]="connection"
+      >
+        <a appButton="secondary" routerLink="/connections">{{ t('connections.failure.back') }}</a>
+        <button appButton="primary" type="button" (click)="result.reload()">
+          {{ t('connections.failure.retry') }}
+        </button>
+      </app-connection-failure>
+    } @else {
+      <app-error-alert [title]="t('connections.failure.heading')" [error]="result.error()" />
+      <a appButton="secondary" class="self-start" routerLink="/connections">{{
+        t('connections.failure.back')
+      }}</a>
+    }
+  } @else if (result.hasValue() && server()) {
+    @let report = result.value();
+    @if (server(); as connection) {
+      <section class="card flex max-w-[860px] flex-col gap-5 p-6">
+        <app-status-badge class="self-start" tone="success">{{
+          t('connections.result.validated')
+        }}</app-status-badge>
+        <h2 class="m-0 text-base font-semibold">{{ t('connections.result.checks') }}</h2>
+        <ul class="m-0 flex list-none flex-col gap-3 p-0">
+          @for (check of checks(t, report, connection); track check.label) {
+            <li class="flex flex-wrap items-center justify-between gap-3 text-sm">
+              <span><span aria-hidden="true" class="text-success-fg">✓</span> {{ check.label }}</span>
+              <span class="font-mono text-[13px] text-fg-muted">{{ check.value }}</span>
+            </li>
+          }
+        </ul>
+      </section>
+
+      @if (engineCapabilities().length > 0) {
+        <section class="card flex max-w-[860px] flex-col gap-4 p-6">
+          <h2 class="m-0 text-base font-semibold">
+            {{ t('connections.result.capabilities', { engine: engines[connection.engine] }) }}
+          </h2>
+          <dl class="m-0 flex flex-col gap-2.5">
+            @for (capability of engineCapabilities(); track capability.operation) {
+              <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+                <dt
+                  [class.text-fg]="capability.support !== 'unsupported'"
+                  [class.text-fg-subtle]="capability.support === 'unsupported'"
+                >
+                  {{ t('capabilities.operations.' + capability.operation) }}
+                </dt>
+                <dd
+                  class="m-0 font-mono text-[13px] whitespace-nowrap"
+                  [class.text-success-fg]="capability.support === 'supported'"
+                  [class.text-fg-muted]="capability.support === 'planned'"
+                  [class.text-fg-subtle]="capability.support === 'unsupported'"
+                >
+                  {{ t('capabilities.support.' + capability.support) }}
+                </dd>
+              </div>
+            }
+          </dl>
+        </section>
+      }
+
+      <div class="flex flex-wrap gap-3">
+        <a appButton="primary" routerLink="/backups" [queryParams]="{ connection: connection.name }">{{
+          t('connections.result.goBackups')
+        }}</a>
+        <a appButton="secondary" routerLink="/connections">{{ t('connections.result.back') }}</a>
+      </div>
+    }
+  } @else {
+    <p role="status" class="m-0 text-sm text-fg-muted">{{ t('connections.result.testing') }}</p>
+  }
+</ng-container>

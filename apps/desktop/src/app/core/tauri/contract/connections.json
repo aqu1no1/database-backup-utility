@@ -1,10 +1,29 @@
 [
   {
+    "name": "app-local",
+    "engine": "sqlite",
+    "path": "/home/user/dados/app.sqlite3"
+  },
+  {
     "name": "development",
     "engine": "postgresql",
     "host": "localhost",
     "port": 5432,
     "database": "my_database",
-    "user": "postgres"
+    "user": "postgres",
+    "tls": "auto",
+    "authDatabase": null,
+    "validated": true
+  },
+  {
+    "name": "eventos",
+    "engine": "mongodb",
+    "host": "localhost",
+    "port": 27017,
+    "database": "eventos",
+    "user": "admin",
+    "tls": "auto",
+    "authDatabase": "admin",
+    "validated": false
   }
 ]

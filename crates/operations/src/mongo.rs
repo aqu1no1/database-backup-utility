@@ -630,7 +630,7 @@ pub async fn inspect(file: &Path) -> Result<ArchiveInfo, OperationError> {
         .map_err(|error| OperationError::from_source(ErrorCode::BackupCorrupted, &error))
 }
 
-async fn connect_server(
+pub(crate) async fn connect_server(
     config: &MongoConnectionConfig,
     password: &Password,
     require_database: bool,

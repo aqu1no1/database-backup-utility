@@ -1,0 +1,267 @@
+[
+  {
+    "engine": "postgresql",
+    "capabilities": [
+      {
+        "operation": "connection_test",
+        "support": "supported"
+      },
+      {
+        "operation": "full_backup",
+        "support": "supported"
+      },
+      {
+        "operation": "verify",
+        "support": "supported"
+      },
+      {
+        "operation": "restore",
+        "support": "supported"
+      },
+      {
+        "operation": "restore_overwrite",
+        "support": "supported"
+      },
+      {
+        "operation": "selective_restore",
+        "support": "unsupported"
+      },
+      {
+        "operation": "incremental_backup",
+        "support": "unsupported"
+      },
+      {
+        "operation": "differential_backup",
+        "support": "unsupported"
+      },
+      {
+        "operation": "point_in_time_recovery",
+        "support": "unsupported"
+      },
+      {
+        "operation": "compression",
+        "support": "supported"
+      },
+      {
+        "operation": "encryption",
+        "support": "supported"
+      },
+      {
+        "operation": "docker_runner",
+        "support": "supported"
+      }
+    ]
+  },
+  {
+    "engine": "mysql",
+    "capabilities": [
+      {
+        "operation": "connection_test",
+        "support": "supported"
+      },
+      {
+        "operation": "full_backup",
+        "support": "supported"
+      },
+      {
+        "operation": "verify",
+        "support": "supported"
+      },
+      {
+        "operation": "restore",
+        "support": "supported"
+      },
+      {
+        "operation": "restore_overwrite",
+        "support": "unsupported"
+      },
+      {
+        "operation": "selective_restore",
+        "support": "unsupported"
+      },
+      {
+        "operation": "incremental_backup",
+        "support": "unsupported"
+      },
+      {
+        "operation": "differential_backup",
+        "support": "unsupported"
+      },
+      {
+        "operation": "point_in_time_recovery",
+        "support": "unsupported"
+      },
+      {
+        "operation": "compression",
+        "support": "supported"
+      },
+      {
+        "operation": "encryption",
+        "support": "supported"
+      },
+      {
+        "operation": "docker_runner",
+        "support": "supported"
+      }
+    ]
+  },
+  {
+    "engine": "mariadb",
+    "capabilities": [
+      {
+        "operation": "connection_test",
+        "support": "supported"
+      },
+      {
+        "operation": "full_backup",
+        "support": "supported"
+      },
+      {
+        "operation": "verify",
+        "support": "supported"
+      },
+      {
+        "operation": "restore",
+        "support": "supported"
+      },
+      {
+        "operation": "restore_overwrite",
+        "support": "unsupported"
+      },
+      {
+        "operation": "selective_restore",
+        "support": "unsupported"
+      },
+      {
+        "operation": "incremental_backup",
+        "support": "unsupported"
+      },
+      {
+        "operation": "differential_backup",
+        "support": "unsupported"
+      },
+      {
+        "operation": "point_in_time_recovery",
+        "support": "unsupported"
+      },
+      {
+        "operation": "compression",
+        "support": "supported"
+      },
+      {
+        "operation": "encryption",
+        "support": "supported"
+      },
+      {
+        "operation": "docker_runner",
+        "support": "supported"
+      }
+    ]
+  },
+  {
+    "engine": "mongodb",
+    "capabilities": [
+      {
+        "operation": "connection_test",
+        "support": "supported"
+      },
+      {
+        "operation": "full_backup",
+        "support": "supported"
+      },
+      {
+        "operation": "verify",
+        "support": "supported"
+      },
+      {
+        "operation": "restore",
+        "support": "supported"
+      },
+      {
+        "operation": "restore_overwrite",
+        "support": "unsupported"
+      },
+      {
+        "operation": "selective_restore",
+        "support": "unsupported"
+      },
+      {
+        "operation": "incremental_backup",
+        "support": "unsupported"
+      },
+      {
+        "operation": "differential_backup",
+        "support": "unsupported"
+      },
+      {
+        "operation": "point_in_time_recovery",
+        "support": "unsupported"
+      },
+      {
+        "operation": "compression",
+        "support": "supported"
+      },
+      {
+        "operation": "encryption",
+        "support": "supported"
+      },
+      {
+        "operation": "docker_runner",
+        "support": "supported"
+      }
+    ]
+  },
+  {
+    "engine": "sqlite",
+    "capabilities": [
+      {
+        "operation": "connection_test",
+        "support": "unsupported"
+      },
+      {
+        "operation": "full_backup",
+        "support": "supported"
+      },
+      {
+        "operation": "verify",
+        "support": "supported"
+      },
+      {
+        "operation": "restore",
+        "support": "supported"
+      },
+      {
+        "operation": "restore_overwrite",
+        "support": "supported"
+      },
+      {
+        "operation": "selective_restore",
+        "support": "unsupported"
+      },
+      {
+        "operation": "incremental_backup",
+        "support": "unsupported"
+      },
+      {
+        "operation": "differential_backup",
+        "support": "unsupported"
+      },
+      {
+        "operation": "point_in_time_recovery",
+        "support": "unsupported"
+      },
+      {
+        "operation": "compression",
+        "support": "supported"
+      },
+      {
+        "operation": "encryption",
+        "support": "supported"
+      },
+      {
+        "operation": "docker_runner",
+        "support": "unsupported"
+      }
+    ]
+  }
+]

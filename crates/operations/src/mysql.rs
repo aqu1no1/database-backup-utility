@@ -129,9 +129,9 @@ struct SourceFacts<'a> {
     non_transactional: Option<&'a [String]>,
 }
 
-struct Server {
-    info: ConnectionInfo,
-    version: MysqlVersion,
+pub(crate) struct Server {
+    pub(crate) info: ConnectionInfo,
+    pub(crate) version: MysqlVersion,
 }
 
 #[must_use]
@@ -694,7 +694,7 @@ pub async fn inspect(file: &Path) -> Result<DumpInfo, OperationError> {
         .map_err(|error| OperationError::from_source(ErrorCode::BackupCorrupted, &error))
 }
 
-async fn connect_server(
+pub(crate) async fn connect_server(
     flavor: Flavor,
     config: &MysqlConnectionConfig,
     password: &Password,

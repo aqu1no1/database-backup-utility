@@ -41,13 +41,30 @@ export class AppError extends Error {
   }
 }
 
+export type ServerEngine = Exclude<DatabaseEngine, 'sqlite'>;
+
+export const TLS_MODES = ['auto', 'disable', 'verify-full'] as const;
+export type TlsMode = (typeof TLS_MODES)[number];
+
+export const DEFAULT_PORTS: Record<ServerEngine, number> = {
+  postgresql: 5432,
+  mysql: 3306,
+  mariadb: 3306,
+  mongodb: 27017,
+};
+
+export const DEFAULT_AUTH_DATABASE = 'admin';
+
 export interface ServerConnection {
   readonly name: string;
-  readonly engine: Exclude<DatabaseEngine, 'sqlite'>;
+  readonly engine: ServerEngine;
   readonly host: string;
   readonly port: number;
   readonly database: string;
   readonly user: string;
+  readonly tls: TlsMode;
+  readonly authDatabase: string | null;
+  readonly validated: boolean;
 }
 
 export interface SqliteConnection {
@@ -57,6 +74,64 @@ export interface SqliteConnection {
 }
 
 export type Connection = ServerConnection | SqliteConnection;
+
+export interface NewServerConnection {
+  readonly name: string;
+  readonly engine: ServerEngine;
+  readonly host: string;
+  readonly port: number;
+  readonly database: string;
+  readonly user: string;
+  readonly tls: TlsMode;
+  readonly authDatabase: string | null;
+  readonly password: string;
+  readonly test: boolean;
+}
+
+export interface NewSqliteConnection {
+  readonly name: string;
+  readonly engine: 'sqlite';
+  readonly path: string;
+  readonly test: false;
+}
+
+export type NewConnection = NewServerConnection | NewSqliteConnection;
+
+export interface ConnectionTest {
+  readonly serverVersion: string;
+  readonly tools: string;
+  readonly toolVersion: string;
+  readonly runner: ToolRunner;
+}
+
+export const CAPABILITY_OPERATIONS = [
+  'connection_test',
+  'full_backup',
+  'verify',
+  'restore',
+  'restore_overwrite',
+  'selective_restore',
+  'incremental_backup',
+  'differential_backup',
+  'point_in_time_recovery',
+  'compression',
+  'encryption',
+  'docker_runner',
+] as const;
+export type CapabilityOperation = (typeof CAPABILITY_OPERATIONS)[number];
+
+export const SUPPORT_LEVELS = ['supported', 'planned', 'unsupported'] as const;
+export type SupportLevel = (typeof SUPPORT_LEVELS)[number];
+
+export interface Capability {
+  readonly operation: CapabilityOperation;
+  readonly support: SupportLevel;
+}
+
+export interface EngineCapabilities {
+  readonly engine: DatabaseEngine;
+  readonly capabilities: readonly Capability[];
+}
 
 export type OperationKind = 'backup' | 'restore';
 export type OperationStatus = 'running' | 'verified' | 'completed' | 'failed' | 'cancelled';
