@@ -128,6 +128,61 @@ export interface Capability {
   readonly support: SupportLevel;
 }
 
+export const BACKUP_STAGES = [
+  'connection_validated',
+  'dump',
+  'compression',
+  'encryption',
+  'checksum',
+  'published',
+] as const;
+export type BackupStage = (typeof BACKUP_STAGES)[number];
+
+export interface BackupRequest {
+  readonly connection: string;
+  readonly compress: boolean;
+  readonly recipients: readonly string[];
+  readonly recipientsFile: string | null;
+}
+
+export interface BackupResult {
+  readonly id: string;
+  readonly file: string;
+  readonly sizeBytes: number;
+  readonly sha256: string;
+  readonly compressed: boolean;
+  readonly encrypted: boolean;
+}
+
+export type BackupUpdate =
+  | { readonly kind: 'stage'; readonly stage: BackupStage }
+  | { readonly kind: 'bytes'; readonly written: number }
+  | { readonly kind: 'done'; readonly result: BackupResult };
+
+export interface Artifact {
+  readonly id: string;
+  readonly startedAt: string;
+  readonly status: OperationStatus;
+  readonly file: string | null;
+  readonly sizeBytes: number | null;
+  readonly compressed: boolean;
+  readonly encrypted: boolean;
+  readonly errorCode: ErrorCode | null;
+}
+
+export interface Verification {
+  readonly id: string;
+  readonly file: string;
+  readonly sha256: string;
+  readonly checksumVerified: boolean;
+  readonly objects: number;
+  readonly tables: number;
+  readonly compressed: boolean;
+  readonly encrypted: boolean;
+  readonly manifestVersion: number | null;
+  readonly createdAt: string | null;
+}
+
 export interface EngineCapabilities {
   readonly engine: DatabaseEngine;
   readonly capabilities: readonly Capability[];

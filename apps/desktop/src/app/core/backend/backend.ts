@@ -1,12 +1,16 @@
 import { InjectionToken } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  Artifact,
+  BackupRequest,
+  BackupUpdate,
   Connection,
   ConnectionTest,
   EngineCapabilities,
   HistoryItem,
   NewConnection,
   Settings,
+  Verification,
 } from './backend.models';
 
 export interface Backend {
@@ -16,6 +20,13 @@ export interface Backend {
   removeConnection(name: string): Observable<void>;
   listCapabilities(): Observable<readonly EngineCapabilities[]>;
   chooseFile(): Observable<string | null>;
+  chooseSaveFile(): Observable<string | null>;
+  listArtifacts(connection: string): Observable<readonly Artifact[]>;
+  startBackup(request: BackupRequest): Observable<BackupUpdate>;
+  cancelBackup(): Observable<boolean>;
+  verifyBackup(id: string, identity: string | null): Observable<Verification>;
+  generateKey(path: string): Observable<string>;
+  publicKeys(path: string): Observable<readonly string[]>;
   listHistory(): Observable<readonly HistoryItem[]>;
   getSettings(): Observable<Settings>;
   saveSettings(settings: Settings): Observable<Settings>;

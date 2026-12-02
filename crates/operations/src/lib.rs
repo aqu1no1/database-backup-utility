@@ -10,7 +10,9 @@ pub mod keychain;
 pub mod mongo;
 pub mod mysql;
 pub mod postgres;
+pub mod sealing;
 pub mod sqlite;
+pub mod verification;
 
 pub use cancellation::Cancellation;
 pub use error::{ErrorCode, OperationError, describe};

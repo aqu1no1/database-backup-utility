@@ -1,19 +1,17 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Args;
-use database_backup_adapters::postgres::PgTools;
 use database_backup_core::{DatabaseEngine, Operation};
 use database_backup_history::History;
-use database_backup_operations::archive::{
-    VerifiedSource, detect_engine, read_archive, verify_checksum,
-};
+use database_backup_operations::archive::{detect_engine, verify_checksum};
+use database_backup_operations::verification::structure;
 use database_backup_storage::{Compression, check_restore_source};
 use serde::Serialize;
 use tracing::{info, warn};
 
 use crate::output::{fail, success};
-use crate::{RunnerArg, describe, exit};
+use crate::{RunnerArg, describe, exit, fail_with};
 
 #[derive(Debug, Args)]
 pub struct VerifyArgs {
@@ -71,14 +69,6 @@ struct VerifyResult {
     encryption: Option<&'static str>,
 }
 
-struct Structure {
-    database: Option<String>,
-    objects: usize,
-    tables: usize,
-    dumped_from: Option<String>,
-    dumped_by: Option<String>,
-}
-
 pub async fn run(args: VerifyArgs) -> ExitCode {
     let given = args.path.or(args.file).unwrap_or_default();
     let file = match std::path::absolute(&given) {
@@ -123,17 +113,10 @@ pub async fn run(args: VerifyArgs) -> ExitCode {
             "checksum não verificado (--allow-unverified); só a estrutura do arquivo será conferida"
         );
     }
-    let structure = match engine {
-        DatabaseEngine::Sqlite => sqlite_structure(readable).await,
-        DatabaseEngine::Mysql | DatabaseEngine::Mariadb => mysql_structure(readable, engine).await,
-        DatabaseEngine::Mongodb => mongo_structure(readable).await,
-        DatabaseEngine::Postgres => {
-            postgres_structure(readable, &verified, args.runner.unwrap_or(RunnerArg::Auto)).await
-        }
-    };
-    let structure = match structure {
+    let runner = args.runner.unwrap_or(RunnerArg::Auto).into();
+    let structure = match structure(engine, readable, &verified, runner).await {
         Ok(structure) => structure,
-        Err(code) => return code,
+        Err(error) => return fail_with(&error),
     };
 
     info!(
@@ -207,79 +190,4 @@ pub async fn run(args: VerifyArgs) -> ExitCode {
         },
         &text,
     )
-}
-
-async fn sqlite_structure(file: &Path) -> Result<Structure, ExitCode> {
-    let info = database_backup_operations::sqlite::inspect(file)
-        .await
-        .map_err(|error| fail(exit::INVALID_ARCHIVE, error.message()))?;
-    Ok(Structure {
-        database: None,
-        objects: info.objects,
-        tables: info.tables,
-        dumped_from: None,
-        dumped_by: None,
-    })
-}
-
-async fn mysql_structure(file: &Path, engine: DatabaseEngine) -> Result<Structure, ExitCode> {
-    let dump = database_backup_operations::mysql::inspect(file)
-        .await
-        .map_err(|error| fail(exit::INVALID_ARCHIVE, error.message()))?;
-    if database_backup_operations::mysql::engine(dump.flavor) != engine {
-        return Err(fail(
-            exit::INVALID_ARCHIVE,
-            &format!(
-                "o arquivo é um dump do {}, mas o manifesto diz {}",
-                dump.flavor,
-                engine.display_name()
-            ),
-        ));
-    }
-    Ok(Structure {
-        objects: dump.objects(),
-        tables: dump.tables,
-        dumped_from: dump.dumped_from.map(|v| v.to_string()),
-        dumped_by: dump.dumped_by.map(|v| v.to_string()),
-        database: dump.database,
-    })
-}
-
-async fn mongo_structure(file: &Path) -> Result<Structure, ExitCode> {
-    let archive = database_backup_operations::mongo::inspect(file)
-        .await
-        .map_err(|error| fail(exit::INVALID_ARCHIVE, error.message()))?;
-    Ok(Structure {
-        objects: archive.objects(),
-        tables: archive.collections(),
-        dumped_from: archive.server_version,
-        dumped_by: archive.tool_version,
-        database: Some(archive.database),
-    })
-}
-
-async fn postgres_structure(
-    file: &Path,
-    verified: &VerifiedSource,
-    runner: RunnerArg,
-) -> Result<Structure, ExitCode> {
-    let Some(source_version) = verified.source_version else {
-        return Err(fail(
-            exit::INVALID_ARCHIVE,
-            "versão do PostgreSQL de origem desconhecida (sem .meta.json nem registro no histórico); não é possível escolher o pg_restore",
-        ));
-    };
-    let tools = PgTools::detect(runner.into(), source_version)
-        .await
-        .map_err(|error| fail(exit::TOOLS, &error.to_string()))?;
-    let archive = read_archive(&tools, file)
-        .await
-        .map_err(|error| fail(exit::INVALID_ARCHIVE, error.message()))?;
-    Ok(Structure {
-        database: archive.database,
-        objects: archive.entries,
-        tables: archive.tables,
-        dumped_from: archive.dumped_from.map(|v| v.to_string()),
-        dumped_by: archive.dumped_by.map(|v| v.to_string()),
-    })
 }

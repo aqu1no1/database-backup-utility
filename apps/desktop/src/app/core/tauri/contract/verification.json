@@ -1,0 +1,12 @@
+{
+  "id": "bkp-1",
+  "file": "/srv/backups/prod/app-20261130T120000Z.dump",
+  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "checksumVerified": true,
+  "objects": 12,
+  "tables": 4,
+  "compressed": false,
+  "encrypted": true,
+  "manifestVersion": 3,
+  "createdAt": "2026-11-30T12:00:00Z"
+}

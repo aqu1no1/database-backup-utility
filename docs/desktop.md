@@ -4,8 +4,8 @@ O app desktop fica em `apps/desktop`: Angular 22 standalone, TypeScript estrito,
 gerenciado por PNPM no workspace da raiz (`pnpm-workspace.yaml` e `pnpm-lock.yaml`). Já existem o
 design system (Tailwind CSS v4, tema escuro e claro, componentes compartilhados) e o shell com a
 sidebar (DB-26), o i18n com Transloco (DB-25), o contrato com o backend (DB-52 e DB-24), o Tauri
-(DB-45) e as telas Configurações, Painel, Histórico, Agendamentos e Conexões (DB-48). Backups e
-Restauração entram nos próximos cards do milestone v0.4.0 do épico DB-16 (DB-49 e DB-50).
+(DB-45) e as telas Configurações, Painel, Histórico, Agendamentos, Conexões (DB-48) e Backups (DB-49).
+Restauração entra no próximo card do milestone v0.4.0 do épico DB-16 (DB-50).
 
 O design de referência fica no repositório de designs, em `database-backup-utility/` (telas em
 `design-source/`, tokens em `angular/`).
@@ -109,7 +109,9 @@ instalador é gerado.
 - **Capabilities** (`capabilities/main.json`): `dialog:allow-open`, `dialog:allow-save` e os comandos
   do app (`allow-history-list`, `allow-connections-list`, `allow-connections-add`,
   `allow-connections-test`, `allow-connections-remove`, `allow-engines-capabilities`,
-  `allow-settings-get` e `allow-settings-set`) na janela `main`. O `build.rs` declara os comandos no `AppManifest`, então um
+  `allow-artifacts-list`, `allow-backup-start`, `allow-backup-cancel`, `allow-backup-verify`,
+  `allow-keys-generate`, `allow-keys-public`, `allow-settings-get` e `allow-settings-set`) na janela
+  `main`. O `build.rs` declara os comandos no `AppManifest`, então um
   comando novo só funciona depois de entrar na capability. Sem `core:default`, shell ou filesystem. O `tauri-plugin-dialog` depende do
   `tauri-plugin-fs`, que não é registrado nem tem permissão. A cópia da chave pública (K1) usará
   `navigator.clipboard`, sem plugin.
@@ -135,6 +137,13 @@ instalador é gerado.
 | `connections_test` | `testConnection()` | Testa um perfil salvo: autenticação, consulta, versão do servidor (MySQL × MariaDB conferido) e a ferramenta pelo executor das Configurações; marca o perfil como validado |
 | `connections_remove` | `removeConnection()` | Remove o perfil e, se a senha estava no keychain, apaga a senha |
 | `engines_capabilities` | `listCapabilities()` | A matriz de `DatabaseEngine::capabilities` (operação e suporte) |
+| `artifacts_list` | `listArtifacts()` | Backups de uma conexão salva (mesmo SGBD, banco, host e porta), com status e as marcas de comprimido e criptografado lidas do manifesto |
+| `backup_start` | `startBackup()` | Backup full a partir da conexão salva, com a senha do keychain, o executor e a pasta das Configurações (`<pasta>/<conexão>/`), zstd e destinatários age opcionais; etapa e bytes gravados chegam por um `Channel` (`{ kind: 'stage' \| 'bytes' }`) |
+| `backup_cancel` | `cancelBackup()` | Cancela a operação em andamento; a saída parcial é apagada e nada é publicado |
+| `backup_verify` | `verifyBackup()` | Checksum, estrutura e manifesto, como o `dbu verify`; backup criptografado exige o caminho da chave privada |
+| `keys_generate` | `generateKey()` | Gera uma chave age no caminho escolhido (0600, sem sobrescrever) e devolve só a pública |
+| `keys_public` | `publicKeys()` | Chave pública de um arquivo de chave privada |
+| `plugin:dialog\|save` | `chooseSaveFile()` | Diálogo nativo de salvar arquivo (onde gravar a chave privada) |
 | `plugin:dialog\|open` | `chooseFile()` | Diálogo nativo de abrir arquivo, chamado direto pelo `invoke`, sem o pacote JS do plugin; devolve o caminho ou `null` |
 
 - A conversão do histórico para o formato da interface fica em `crates/operations/src/desktop/mod.rs`, e as
@@ -171,6 +180,23 @@ instalador é gerado.
 - Sem keychain disponível, salvar uma conexão de servidor falha com `keychain_unavailable`. O desktop
   ainda não oferece arquivo de senha.
 - "Ver backups" leva para `/backups?connection=<nome>`, que a DB-49 implementa.
+
+## Backups (DB-49)
+
+| Tela | Rota | O que mostra |
+| --- | --- | --- |
+| B1 Backups | `/backups?connection=<nome>` | Conexão, armazenamento, capacidades e a tabela de backups (proteção, status, verificar e restaurar) |
+| B2, B3 e B5 Novo backup | `/backups/new?connection=<nome>` | Resumo e opções (zstd desabilitado no PostgreSQL com o motivo; age por lista de chaves ou arquivo), depois as etapas com bytes gravados e "Cancelar com segurança", ou a falha por `code` com a etapa em que parou |
+| B4 Backup | `/backups/:id?connection=<nome>` | Dados do backup e a verificação; backup que falhou mostra o código e não oferece restauração |
+| K1 Chaves age | diálogo aberto pela B2 | Gera um par ou consulta a chave pública de um arquivo; a chave privada só aparece pelo caminho |
+
+- Uma operação por vez no desktop: `backup_start` com outra em andamento devolve `invalid_input` com
+  `params.reason = "busy"`. Fila e concorrência ficam para a DB-29.
+- A abertura de backups comprimidos ou criptografados (`crates/operations/src/sealing.rs`) e a
+  conferência de estrutura do verify (`crates/operations/src/verification.rs`) saíram da CLI para a
+  crate compartilhada; a CLI usa os mesmos módulos, com os mesmos códigos de saída.
+- O backup roda numa thread de bloqueio com o runtime do Tauri, porque o histórico (rusqlite) não pode
+  ser compartilhado entre threads enquanto o backup espera o dump.
 
 ## Comandos
 

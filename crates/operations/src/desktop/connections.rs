@@ -351,7 +351,7 @@ where
     .await
 }
 
-async fn blocking<T, F>(task: F) -> Result<T, BridgeError>
+pub(super) async fn blocking<T, F>(task: F) -> Result<T, BridgeError>
 where
     T: Send + 'static,
     F: FnOnce() -> Result<T, BridgeError> + Send + 'static,
@@ -505,7 +505,7 @@ fn config_error(error: &ConfigError) -> BridgeError {
     BridgeError::invalid(field)
 }
 
-fn stored_config(profile: &ConnectionProfile) -> Result<ServerConfig, BridgeError> {
+pub(super) fn stored_config(profile: &ConnectionProfile) -> Result<ServerConfig, BridgeError> {
     server_config(
         Engine::parse(&profile.engine)?,
         &profile.host,
@@ -517,7 +517,7 @@ fn stored_config(profile: &ConnectionProfile) -> Result<ServerConfig, BridgeErro
     )
 }
 
-fn stored_password(
+pub(super) fn stored_password(
     profile: &ConnectionProfile,
     keychain: &dyn CredentialStore,
 ) -> Result<Password, BridgeError> {
@@ -531,7 +531,10 @@ fn stored_password(
     }
 }
 
-fn runner_choice(history: &History, history_path: &Path) -> Result<RunnerChoice, BridgeError> {
+pub(super) fn runner_choice(
+    history: &History,
+    history_path: &Path,
+) -> Result<RunnerChoice, BridgeError> {
     Ok(settings(history, history_path)?.runner.choice())
 }
 
@@ -553,11 +556,11 @@ fn name_taken() -> BridgeError {
     BridgeError::invalid("name").with_param("reason", "exists")
 }
 
-fn not_found() -> BridgeError {
+pub(super) fn not_found() -> BridgeError {
     BridgeError::invalid("name").with_param("reason", "missing")
 }
 
-fn secret<T>(result: Result<T, SecretError>) -> Result<T, BridgeError> {
+pub(super) fn secret<T>(result: Result<T, SecretError>) -> Result<T, BridgeError> {
     result.map_err(|error| BridgeError::from(&OperationError::secret(&error)))
 }
 

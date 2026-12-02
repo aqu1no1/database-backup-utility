@@ -24,7 +24,20 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/connections/connection-test-page').then((m) => m.ConnectionTestPage),
   },
-  { path: 'backups', loadComponent: comingSoon, data: { titleKey: 'nav.backups' } },
+  {
+    path: 'backups',
+    loadComponent: () => import('./features/backups/backups-page').then((m) => m.BackupsPage),
+  },
+  {
+    path: 'backups/new',
+    loadComponent: () =>
+      import('./features/backups/new-backup-page').then((m) => m.NewBackupPage),
+  },
+  {
+    path: 'backups/:id',
+    loadComponent: () =>
+      import('./features/backups/backup-detail-page').then((m) => m.BackupDetailPage),
+  },
   { path: 'restores', loadComponent: comingSoon, data: { titleKey: 'nav.restores' } },
   {
     path: 'schedules',

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "bkp-1",
+    "startedAt": "2026-11-30T12:00:00Z",
+    "status": "verified",
+    "file": "/srv/backups/prod/app-20261130T120000Z.dump",
+    "sizeBytes": 2048,
+    "compressed": false,
+    "encrypted": true,
+    "errorCode": null
+  },
+  {
+    "id": "bkp-2",
+    "startedAt": "2026-11-29T22:05:00Z",
+    "status": "failed",
+    "file": null,
+    "sizeBytes": null,
+    "compressed": false,
+    "encrypted": false,
+    "errorCode": "backup_failed"
+  }
+]

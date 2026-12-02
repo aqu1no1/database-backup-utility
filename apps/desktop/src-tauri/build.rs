@@ -5,6 +5,12 @@ const COMMANDS: &[&str] = &[
     "connections_test",
     "connections_remove",
     "engines_capabilities",
+    "artifacts_list",
+    "backup_start",
+    "backup_cancel",
+    "backup_verify",
+    "keys_generate",
+    "keys_public",
     "settings_get",
     "settings_set",
 ];

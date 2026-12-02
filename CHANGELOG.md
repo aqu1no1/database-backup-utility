@@ -19,6 +19,7 @@ Seção versionada: `[X.Y.Z] - AAAA-MM-DD`
 O workflow manual rejeita releases sem seção publicada e sem mudanças reais. -->
 
 ### Added
+- Desktop, telas de Backups e chaves age (B1 a B5 e K1): lista os backups de cada conexão com tamanho, proteção e status; faz backup full com compressão zstd e criptografia age opcionais, mostrando a etapa e os bytes gravados; cancela com segurança, sem publicar nada; verifica checksum, estrutura e manifesto (pedindo a chave privada de backups criptografados); gera e consulta chaves age sem mostrar a chave privada.
 - Desktop, telas de Conexões (C1 a C4): lista as conexões com SGBD, endereço ou arquivo, usuário, TLS e se o último teste passou; cria conexões de PostgreSQL, MySQL, MariaDB, MongoDB (com banco de autenticação) e SQLite (só o arquivo), com a senha guardada no keychain do sistema; testa antes de salvar ou depois, mostrando as verificações e as capacidades do SGBD, ou o erro por código sem a senha; remove a conexão e a senha com confirmação.
 - `dbu connection add <NOME> --save-password` guarda a senha do perfil no keychain do sistema (Secret Service no Linux, Keychain no macOS e Credential Manager no Windows). Backup, restore e test com o perfil leem a senha de lá, e `dbu connection remove` a apaga. Sem keychain disponível, o comando sai com código 2, sugere `--password-file` e não salva nada.
 
