@@ -1,0 +1,298 @@
+<ng-container *transloco="let t">
+  @if (phase() !== 'running') {
+    <a
+      routerLink="/backups"
+      [queryParams]="{ connection: connection() }"
+      class="self-start text-sm text-fg-muted no-underline hover:text-fg"
+    >
+      <span aria-hidden="true">←</span> {{ t('backups.confirm.back') }}
+    </a>
+  }
+
+  @if (connections.error()) {
+    <app-page-header [title]="t('backups.confirm.title')" />
+    <app-error-alert [title]="t('connections.loadError')" [error]="connections.error()" />
+    <button appButton="secondary" type="button" class="self-start" (click)="connections.reload()">
+      {{ t('common.retry') }}
+    </button>
+  } @else if (!connections.hasValue()) {
+    <app-page-header [title]="t('backups.confirm.title')" />
+    <p role="status" class="m-0 text-sm text-fg-muted">{{ t('connections.loading') }}</p>
+  } @else if (selected(); as source) {
+    @switch (phase()) {
+      @case ('confirm') {
+        <app-page-header [overline]="source.name" [title]="t('backups.confirm.title')" />
+
+        <div class="grid max-w-[1080px] gap-5 lg:grid-cols-2">
+          <section class="card flex flex-col gap-4 p-6">
+            <h2 class="m-0 text-base font-semibold">{{ t('backups.confirm.summary') }}</h2>
+            <dl class="m-0 flex flex-col gap-4">
+              <div class="flex flex-col gap-1">
+                <dt class="text-[13px] text-fg-subtle">{{ t('backups.confirm.source') }}</dt>
+                <dd class="m-0 font-mono text-sm break-all">
+                  {{ source.name }} · {{ address(source) }}
+                </dd>
+              </div>
+              <div class="flex flex-col gap-1">
+                <dt class="text-[13px] text-fg-subtle">{{ t('backups.confirm.type') }}</dt>
+                <dd class="m-0 text-[15px]">
+                  {{ t('backups.confirm.typeValue', { engine: engines[source.engine] }) }}
+                </dd>
+              </div>
+              <div class="flex flex-col gap-1">
+                <dt class="text-[13px] text-fg-subtle">{{ t('backups.confirm.tool') }}</dt>
+                <dd class="m-0 font-mono text-sm">{{ t('backups.tools.' + source.engine) }}</dd>
+              </div>
+              <div class="flex flex-col gap-1">
+                <dt class="text-[13px] text-fg-subtle">{{ t('backups.confirm.destination') }}</dt>
+                <dd class="m-0 font-mono text-sm break-all">{{ destination() ?? '—' }}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="card flex flex-col gap-3.5 p-6">
+            <h2 class="m-0 text-base font-semibold">{{ t('backups.confirm.checks') }}</h2>
+            <ul class="m-0 flex list-none flex-col gap-3.5 p-0 text-[15px]">
+              @if (source.engine !== 'sqlite') {
+                <li>
+                  <span aria-hidden="true" class="text-success-fg">✓</span>
+                  {{ t('backups.confirm.checkConnection') }}
+                </li>
+                <li>
+                  <span aria-hidden="true" class="text-success-fg">✓</span>
+                  {{ t('backups.confirm.checkTool') }}
+                </li>
+              }
+              <li>
+                <span aria-hidden="true" class="text-success-fg">✓</span>
+                {{ t('backups.confirm.checkSpace') }}
+              </li>
+            </ul>
+            <p class="m-0 text-[13px] leading-normal text-fg-subtle">
+              {{ t('backups.confirm.partialNote') }}
+            </p>
+          </section>
+
+          <section class="card flex flex-col gap-5 p-6 lg:col-span-2">
+            <h2 class="m-0 text-base font-semibold">{{ t('backups.confirm.options') }}</h2>
+            <app-check
+              [label]="t('backups.confirm.compress')"
+              [checked]="compresses()"
+              [disabled]="source.engine === 'postgresql'"
+              [reason]="
+                source.engine === 'postgresql'
+                  ? t('backups.confirm.compressPg')
+                  : t('backups.confirm.compressHint')
+              "
+              (checkedChange)="compress.set($event)"
+            />
+            <app-check [label]="t('backups.confirm.encrypt')" [(checked)]="encrypt" />
+
+            @if (encrypt()) {
+              <div class="flex max-w-[720px] flex-col gap-4 pl-7">
+                <app-segmented
+                  [label]="t('backups.confirm.recipients')"
+                  [options]="recipientOptions(t)"
+                  [(value)]="recipientMode"
+                />
+                @if (recipientMode() === 'keys') {
+                  <app-public-key-list
+                    [(keys)]="recipients"
+                    [inputLabel]="t('backups.confirm.newKey')"
+                    [addLabel]="t('backups.confirm.add')"
+                    [removeLabel]="t('backups.confirm.removeKey')"
+                    [invalidMessage]="t('backups.confirm.invalidKey')"
+                    [duplicateMessage]="t('backups.confirm.duplicateKey')"
+                  />
+                } @else {
+                  <app-file-picker
+                    [label]="t('backups.confirm.keysFile')"
+                    [path]="recipientsFile()"
+                    [emptyLabel]="t('backups.confirm.noFile')"
+                    [chooseLabel]="t('backups.confirm.chooseFile')"
+                    [changeLabel]="t('backups.confirm.changeFile')"
+                    (pick)="chooseRecipientsFile()"
+                  />
+                  @if (fileError(); as error) {
+                    <app-error-alert [title]="t('keys.error')" [error]="error" />
+                  }
+                }
+                <app-alert tone="warning" [title]="t('keys.identityFile')">{{
+                  t('backups.confirm.privateWarning')
+                }}</app-alert>
+                <button
+                  appButton="secondary"
+                  type="button"
+                  class="self-start"
+                  (click)="keysOpen.set(true)"
+                >
+                  {{ t('backups.confirm.openKeys') }}
+                </button>
+              </div>
+            }
+          </section>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button
+            appButton="primary"
+            type="button"
+            [disabled]="missingRecipient()"
+            [attr.aria-describedby]="missingRecipient() ? 'backup-start-reason' : null"
+            (click)="start()"
+          >
+            {{ t('backups.confirm.start') }}
+          </button>
+          <a
+            appButton="secondary"
+            routerLink="/backups"
+            [queryParams]="{ connection: source.name }"
+            >{{ t('backups.confirm.cancel') }}</a
+          >
+          @if (missingRecipient()) {
+            <span id="backup-start-reason" class="text-[13px] text-fg-subtle">{{
+              t('backups.confirm.needRecipient')
+            }}</span>
+          }
+        </div>
+
+        <app-keys-dialog [(open)]="keysOpen" (useKey)="addRecipient($event)" />
+      }
+
+      @case ('failed') {
+        <app-page-header [overline]="source.name" [title]="t('backups.failed.title')" />
+        <section class="card flex max-w-[860px] flex-col gap-5 p-6">
+          <app-status-badge class="self-start" tone="danger">{{
+            t('backups.failed.heading')
+          }}</app-status-badge>
+          <app-error-alert
+            [title]="t('backups.failed.text')"
+            [error]="failure()"
+            [note]="busyElsewhere() ? t('backups.progress.busy') : ''"
+          />
+          @if (stage(); as current) {
+            <span class="font-mono text-[13px] text-fg-muted">{{
+              t('backups.failed.stage', { stage: t(stageKey(current)) })
+            }}</span>
+          }
+          @if (!busyElsewhere()) {
+            <app-note [title]="t('backups.failed.partialTitle')">{{
+              t('backups.failed.partialText')
+            }}</app-note>
+          }
+        </section>
+        <div class="flex flex-wrap gap-3">
+          <button appButton="primary" type="button" (click)="edit()">
+            {{ t('backups.progress.retry') }}
+          </button>
+          <a
+            appButton="secondary"
+            routerLink="/backups"
+            [queryParams]="{ connection: source.name }"
+            >{{ t('backups.progress.back') }}</a
+          >
+        </div>
+      }
+
+      @case ('cancelled') {
+        <app-page-header [overline]="source.name" [title]="t('backups.progress.cancelledTitle')" />
+        <app-alert
+          role="status"
+          class="max-w-[860px]"
+          tone="warning"
+          [title]="t('backups.progress.cancelled')"
+          >{{ t('backups.progress.cancelledText') }}</app-alert
+        >
+        <div class="flex flex-wrap gap-3">
+          <button appButton="primary" type="button" (click)="edit()">
+            {{ t('backups.progress.retry') }}
+          </button>
+          <a
+            appButton="secondary"
+            routerLink="/backups"
+            [queryParams]="{ connection: source.name }"
+            >{{ t('backups.progress.back') }}</a
+          >
+        </div>
+      }
+
+      @default {
+        @let finished = phase() === 'done';
+        <app-page-header
+          [overline]="source.name"
+          [title]="finished ? t('backups.progress.done') : t('backups.progress.title')"
+        />
+        <section class="card flex max-w-[760px] flex-col gap-5 p-7">
+          <app-status-badge
+            class="self-start"
+            role="status"
+            [tone]="finished ? 'success' : 'running'"
+            >{{
+              finished ? t('backups.progress.done') : t('backups.progress.running')
+            }}</app-status-badge
+          >
+          <app-progress
+            [label]="stage() ? t(stageKey(stage()!)) : t('backups.progress.waiting')"
+            [value]="finished ? 100 : null"
+            [valueText]="
+              t('backups.progress.bytes', { size: result()?.sizeBytes ?? written() | fileSize })
+            "
+          />
+          <ol class="m-0 flex list-none flex-col gap-3.5 p-0 text-[15px]">
+            @for (step of steps(); track step.stage) {
+              <li
+                class="flex items-center gap-3"
+                [class.text-fg-subtle]="step.state === 'waiting'"
+                [attr.aria-current]="step.state === 'current' ? 'step' : null"
+              >
+                <span
+                  aria-hidden="true"
+                  class="w-5 text-center"
+                  [class.text-success-fg]="step.state === 'done'"
+                  >{{ step.state === 'done' ? '✓' : step.state === 'current' ? '●' : '○' }}</span
+                >
+                {{ t(stageKey(step.stage)) }}
+              </li>
+            }
+          </ol>
+          @if (!finished) {
+            <p class="m-0 text-[13px] leading-normal text-fg-subtle">
+              {{ t('backups.progress.streamNote') }}
+            </p>
+          }
+          @if (cancelError(); as error) {
+            <app-error-alert [title]="t('backups.progress.cancel')" [error]="error" />
+          }
+        </section>
+        <div class="flex flex-wrap gap-3">
+          @if (result(); as backup) {
+            <a
+              appButton="primary"
+              [routerLink]="['/backups', backup.id]"
+              [queryParams]="{ connection: source.name }"
+              >{{ t('backups.progress.viewBackup') }}</a
+            >
+            <a
+              appButton="secondary"
+              routerLink="/backups"
+              [queryParams]="{ connection: source.name }"
+              >{{ t('backups.progress.back') }}</a
+            >
+          } @else {
+            <button
+              appButton="secondary"
+              type="button"
+              [disabled]="cancelling()"
+              (click)="cancel()"
+            >
+              {{ t('backups.progress.cancel') }}
+            </button>
+          }
+        </div>
+      }
+    }
+  } @else {
+    <app-page-header [title]="t('backups.confirm.title')" />
+    <app-note>{{ t('backups.confirm.notFound') }}</app-note>
+  }
+</ng-container>

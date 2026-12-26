@@ -10,7 +10,7 @@
 *.pem
 *.key
 *.age
-backups/
+/backups/
 *.dump
 *.backup
 *.sqlite

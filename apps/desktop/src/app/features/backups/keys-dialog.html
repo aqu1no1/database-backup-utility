@@ -1,0 +1,80 @@
+<app-dialog
+  *transloco="let t"
+  [open]="open()"
+  [title]="t('keys.title')"
+  [description]="t('keys.description')"
+  (openChange)="toggle($event)"
+>
+  <app-segmented
+    [label]="t('keys.action')"
+    [options]="options(t)"
+    [value]="action()"
+    (valueChange)="selectAction($event)"
+  />
+
+  <app-file-picker
+    [label]="action() === 'generate' ? t('keys.saveTo') : t('keys.identityFile')"
+    [path]="path()"
+    [emptyLabel]="t('keys.noFile')"
+    [chooseLabel]="t('keys.choose')"
+    [changeLabel]="t('keys.change')"
+    (pick)="choosePath()"
+  />
+
+  @if (action() === 'show') {
+    <p class="m-0 text-[13px] text-fg-subtle">{{ t('keys.privateNote') }}</p>
+  } @else if (keys().length === 0) {
+    <button
+      appButton="primary"
+      type="button"
+      class="self-start"
+      [disabled]="!path() || busy()"
+      (click)="generate()"
+    >
+      {{ t('keys.generateButton') }}
+    </button>
+  }
+
+  @if (error(); as error) {
+    <app-error-alert
+      [title]="t('keys.error')"
+      [error]="error"
+      [note]="fileExists() ? t('keys.exists') : ''"
+    />
+  }
+
+  @if (keys().length > 0) {
+    @if (action() === 'generate') {
+      <app-status-badge class="self-start" tone="success">{{
+        t('keys.generated')
+      }}</app-status-badge>
+    }
+    <div class="flex flex-col gap-3" role="status">
+      <span class="text-sm font-medium">{{
+        action() === 'generate' ? t('keys.publicKey') : t('keys.matching')
+      }}</span>
+      @for (key of keys(); track key) {
+        <div class="card-inset flex flex-col gap-3 rounded-[10px] p-3.5">
+          <span class="font-mono text-[13px] break-all">{{ key }}</span>
+          <div class="flex flex-wrap gap-2">
+            <button appButton="secondary" size="sm" type="button" (click)="copy(key)">
+              {{ copied() === key ? t('keys.copied') : t('keys.copy') }}
+            </button>
+            <button appButton="secondary" size="sm" type="button" (click)="use(key)">
+              {{ t('keys.use') }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+    @if (action() === 'generate') {
+      <app-alert tone="warning" [title]="t('keys.identityFile')">{{
+        t('keys.backupWarning')
+      }}</app-alert>
+    }
+  }
+
+  <button dialog-actions appButton="secondary" type="button" (click)="toggle(false)">
+    {{ t('keys.close') }}
+  </button>
+</app-dialog>

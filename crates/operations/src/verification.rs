@@ -90,7 +90,10 @@ async fn postgres_structure(
     runner: RunnerChoice,
 ) -> Result<Structure, OperationError> {
     let Some(source_version) = verified.source_version else {
-        return Err(OperationError::new(ErrorCode::BackupIncompatible, UNKNOWN_SOURCE_VERSION));
+        return Err(OperationError::new(
+            ErrorCode::BackupIncompatible,
+            UNKNOWN_SOURCE_VERSION,
+        ));
     };
     let tools = PgTools::detect(runner, source_version)
         .await

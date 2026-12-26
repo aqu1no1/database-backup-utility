@@ -1,0 +1,161 @@
+<ng-container *transloco="let t">
+  <a
+    routerLink="/backups"
+    [queryParams]="{ connection: connection() }"
+    class="self-start text-sm text-fg-muted no-underline hover:text-fg"
+  >
+    <span aria-hidden="true">←</span> {{ t('backups.detail.back') }}
+  </a>
+  <app-page-header [overline]="id()" [title]="t('backups.detail.title')" />
+
+  @if (artifacts.error()) {
+    <app-error-alert [title]="t('backups.loadError')" [error]="artifacts.error()" />
+    <button appButton="secondary" type="button" class="self-start" (click)="artifacts.reload()">
+      {{ t('common.retry') }}
+    </button>
+  } @else if (artifacts.isLoading()) {
+    <p role="status" class="m-0 text-sm text-fg-muted">{{ t('backups.loading') }}</p>
+  } @else if (artifact(); as backup) {
+    <div class="flex flex-wrap items-center gap-2.5">
+      <app-operation-status [status]="backup.status" />
+      @if (backup.encrypted) {
+        <app-tag icon="encrypted">{{ t('backups.encrypted') }}</app-tag>
+      }
+      @if (backup.compressed) {
+        <app-tag icon="compressed">{{ t('backups.compressed') }}</app-tag>
+      }
+    </div>
+
+    @if (failure(); as error) {
+      <app-error-alert
+        class="max-w-[1080px]"
+        [title]="t('backups.failed.title')"
+        [error]="error"
+        [note]="t('backups.detail.failedNote')"
+      />
+    }
+
+    <section class="card max-w-[1080px] p-7">
+      <dl class="m-0 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="flex flex-col gap-1">
+          <dt class="text-[13px] text-fg-subtle">{{ t('backups.detail.startedAt') }}</dt>
+          <dd class="m-0 font-mono text-sm">{{ backup.startedAt | dateTime }}</dd>
+        </div>
+        <div class="flex flex-col gap-1">
+          <dt class="text-[13px] text-fg-subtle">{{ t('backups.detail.size') }}</dt>
+          <dd class="m-0 font-mono text-sm">
+            {{ backup.sizeBytes === null ? '—' : (backup.sizeBytes | fileSize) }}
+          </dd>
+        </div>
+        <div class="flex flex-col gap-1">
+          <dt class="text-[13px] text-fg-subtle">{{ t('backups.detail.compression') }}</dt>
+          <dd class="m-0 font-mono text-sm">
+            {{ backup.compressed ? 'zstd' : t('backups.detail.none') }}
+          </dd>
+        </div>
+        <div class="flex flex-col gap-1">
+          <dt class="text-[13px] text-fg-subtle">{{ t('backups.detail.encryption') }}</dt>
+          <dd class="m-0 font-mono text-sm">
+            {{ backup.encrypted ? 'age' : t('backups.detail.none') }}
+          </dd>
+        </div>
+        <div class="flex flex-col gap-1 sm:col-span-2 lg:col-span-4">
+          <dt class="text-[13px] text-fg-subtle">{{ t('backups.detail.file') }}</dt>
+          <dd class="m-0 font-mono text-sm break-all">{{ backup.file ?? '—' }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    @if (published()) {
+      @if (backup.encrypted) {
+        <section class="card flex max-w-[1080px] flex-col gap-3 p-6">
+          <app-file-picker
+            [label]="t('backups.detail.identity')"
+            [path]="identity()"
+            [emptyLabel]="t('keys.noFile')"
+            [chooseLabel]="t('keys.choose')"
+            [changeLabel]="t('keys.change')"
+            (pick)="chooseIdentity()"
+          />
+          <p id="backup-identity-help" class="m-0 text-[13px] text-fg-subtle">
+            {{ t('backups.detail.identityHelp') }}
+          </p>
+          <p class="m-0 text-[13px] text-fg-subtle">{{ t('backups.detail.privateNote') }}</p>
+        </section>
+      }
+
+      @if (verifyError(); as error) {
+        <app-error-alert
+          class="max-w-[1080px]"
+          [title]="t('backups.detail.verifyError')"
+          [error]="error"
+        />
+      }
+      @if (verification(); as report) {
+        <section class="card flex max-w-[1080px] flex-col gap-5 p-7">
+          <app-status-badge class="self-start" role="status" tone="success">{{
+            t('backups.detail.verified')
+          }}</app-status-badge>
+          <dl class="m-0 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="flex flex-col gap-1">
+              <dt class="text-[13px] text-fg-subtle">{{ t('backups.detail.checksum') }}</dt>
+              <dd class="m-0 text-sm">
+                {{
+                  report.checksumVerified
+                    ? t('backups.detail.checksumOk')
+                    : t('backups.detail.checksumMissing')
+                }}
+              </dd>
+            </div>
+            <div class="flex flex-col gap-1">
+              <dt class="text-[13px] text-fg-subtle">{{ t('backups.detail.objects') }}</dt>
+              <dd class="m-0 font-mono text-sm">{{ report.objects }}</dd>
+            </div>
+            <div class="flex flex-col gap-1">
+              <dt class="text-[13px] text-fg-subtle">{{ t('backups.detail.tables') }}</dt>
+              <dd class="m-0 font-mono text-sm">{{ report.tables }}</dd>
+            </div>
+            <div class="flex flex-col gap-1">
+              <dt class="text-[13px] text-fg-subtle">{{ t('backups.detail.manifest') }}</dt>
+              <dd class="m-0 font-mono text-sm">
+                {{ report.manifestVersion === null ? '—' : 'v' + report.manifestVersion }}
+              </dd>
+            </div>
+            @if (report.createdAt; as createdAt) {
+              <div class="flex flex-col gap-1 sm:col-span-2 lg:col-span-4">
+                <dt class="text-[13px] text-fg-subtle">{{ t('backups.detail.createdAt') }}</dt>
+                <dd class="m-0 font-mono text-sm">{{ createdAt | dateTime }}</dd>
+              </div>
+            }
+            <div class="flex flex-col gap-1 sm:col-span-2 lg:col-span-4">
+              <dt class="text-[13px] text-fg-subtle">{{ t('backups.detail.sha256') }}</dt>
+              <dd class="m-0 font-mono text-sm break-all">{{ report.sha256 }}</dd>
+            </div>
+          </dl>
+        </section>
+      }
+
+      <div class="flex flex-wrap gap-3">
+        <button
+          appButton="primary"
+          type="button"
+          [disabled]="verifying() || (backup.encrypted && !identity())"
+          [attr.aria-describedby]="backup.encrypted ? 'backup-identity-help' : null"
+          (click)="verify()"
+        >
+          {{ verifying() ? t('backups.detail.verifying') : t('backups.detail.verify') }}
+        </button>
+        @if (!verifyError()) {
+          <a
+            appButton="secondary"
+            routerLink="/restores"
+            [queryParams]="{ connection: connection(), backup: backup.id }"
+            >{{ t('backups.detail.restore') }}</a
+          >
+        }
+      </div>
+    }
+  } @else {
+    <app-note>{{ t('backups.detail.notFound') }}</app-note>
+  }
+</ng-container>
