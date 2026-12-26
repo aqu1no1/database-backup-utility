@@ -23,6 +23,9 @@ O workflow manual rejeita releases sem seção publicada e sem mudanças reais. 
 - Desktop, telas de Conexões (C1 a C4): lista as conexões com SGBD, endereço ou arquivo, usuário, TLS e se o último teste passou; cria conexões de PostgreSQL, MySQL, MariaDB, MongoDB (com banco de autenticação) e SQLite (só o arquivo), com a senha guardada no keychain do sistema; testa antes de salvar ou depois, mostrando as verificações e as capacidades do SGBD, ou o erro por código sem a senha; remove a conexão e a senha com confirmação.
 - `dbu connection add <NOME> --save-password` guarda a senha do perfil no keychain do sistema (Secret Service no Linux, Keychain no macOS e Credential Manager no Windows). Backup, restore e test com o perfil leem a senha de lá, e `dbu connection remove` a apaga. Sem keychain disponível, o comando sai com código 2, sugere `--password-file` e não salva nada.
 
+### Security
+- `serde_json` atualizado para 1.0.157, que corrige RUSTSEC-2026-0649, RUSTSEC-2026-0650 e RUSTSEC-2026-0659.
+
 ## [0.3.0] - 2026-11-19
 
 CLI mais fácil de usar e mais completa: o SGBD é descoberto pelo arquivo, conexões podem ser salvas

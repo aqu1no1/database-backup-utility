@@ -86,7 +86,14 @@ pub async fn backup_start(
         let _ = on_event.send(backups::BackupEvent::from(progress));
     });
     let path = history_path()?;
-    backups::start(path, Keychain::system(), request, guard.cancellation(), sink).await
+    backups::start(
+        path,
+        Keychain::system(),
+        request,
+        guard.cancellation(),
+        sink,
+    )
+    .await
 }
 
 #[tauri::command]

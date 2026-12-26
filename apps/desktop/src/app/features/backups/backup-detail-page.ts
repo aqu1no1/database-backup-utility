@@ -1,0 +1,104 @@
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { TranslocoDirective } from '@jsverse/transloco';
+import { BACKEND } from '../../core/backend/backend';
+import { AppError, Verification } from '../../core/backend/backend.models';
+import { OperationStatusBadge } from '../../shared/operations/operation-status';
+import { DateTimePipe, FileSizePipe } from '../../shared/pipes/format.pipes';
+import { ErrorAlert } from '../../shared/ui/alert/error-alert';
+import { StatusBadge } from '../../shared/ui/badge/status-badge';
+import { Tag } from '../../shared/ui/badge/tag';
+import { Button } from '../../shared/ui/button/button';
+import { Note } from '../../shared/ui/card/note';
+import { FilePicker } from '../../shared/ui/file-picker/file-picker';
+import { PageHeader } from '../../shared/ui/page-header/page-header';
+
+@Component({
+  selector: 'app-backup-detail-page',
+  imports: [
+    Button,
+    DateTimePipe,
+    ErrorAlert,
+    FilePicker,
+    FileSizePipe,
+    Note,
+    OperationStatusBadge,
+    PageHeader,
+    RouterLink,
+    StatusBadge,
+    Tag,
+    TranslocoDirective,
+  ],
+  host: { class: 'flex flex-col gap-7' },
+  templateUrl: './backup-detail-page.html',
+})
+export class BackupDetailPage {
+  private readonly backend = inject(BACKEND);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly id = input.required<string>();
+  readonly connection = input<string>();
+
+  protected readonly artifacts = rxResource({
+    params: () => this.connection(),
+    stream: ({ params }) => this.backend.listArtifacts(params),
+  });
+  protected readonly identity = signal<string | null>(null);
+  protected readonly verifying = signal(false);
+  protected readonly verification = signal<Verification | null>(null);
+  protected readonly verifyError = signal<unknown>(null);
+
+  protected readonly artifact = computed(() =>
+    this.artifacts.hasValue()
+      ? (this.artifacts.value().find(({ id }) => id === this.id()) ?? null)
+      : null,
+  );
+
+  protected readonly published = computed(() => {
+    const artifact = this.artifact();
+    return !!artifact?.file && (artifact.status === 'verified' || artifact.status === 'completed');
+  });
+
+  protected readonly failure = computed(() => {
+    const code = this.artifact()?.errorCode;
+    return code ? new AppError(code) : null;
+  });
+
+  protected chooseIdentity(): void {
+    this.backend
+      .chooseFile()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (path) => {
+          if (path) {
+            this.identity.set(path);
+            this.verifyError.set(null);
+          }
+        },
+        error: (error: unknown) => this.verifyError.set(error),
+      });
+  }
+
+  protected verify(): void {
+    if (this.verifying()) {
+      return;
+    }
+    this.verifying.set(true);
+    this.verification.set(null);
+    this.verifyError.set(null);
+    this.backend
+      .verifyBackup(this.id(), this.artifact()?.encrypted ? this.identity() : null)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (verification) => {
+          this.verifying.set(false);
+          this.verification.set(verification);
+        },
+        error: (error: unknown) => {
+          this.verifying.set(false);
+          this.verifyError.set(error);
+        },
+      });
+  }
+}

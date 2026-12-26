@@ -18,8 +18,7 @@ use crate::connection::ServerConfig;
 use crate::sealing::open_backup;
 use crate::verification::structure;
 use crate::{
-    Cancellation, ErrorCode, OperationError, Progress, ProgressSink, mongo, mysql, postgres,
-    sqlite,
+    Cancellation, ErrorCode, OperationError, Progress, ProgressSink, mongo, mysql, postgres, sqlite,
 };
 
 const MAX_PATH_BYTES: usize = 4096;
@@ -213,10 +212,10 @@ pub async fn verify(
     id: String,
     identity: Option<String>,
 ) -> Result<Verification, BridgeError> {
-    if let Some(identity) = &identity {
-        if !is_absolute_path(identity) {
-            return Err(BridgeError::invalid("identity"));
-        }
+    if let Some(identity) = &identity
+        && !is_absolute_path(identity)
+    {
+        return Err(BridgeError::invalid("identity"));
     }
     on_blocking_runtime(move || verify_backup(history_path, id, identity)).await
 }
@@ -225,10 +224,8 @@ pub async fn generate_key(path: String) -> Result<String, BridgeError> {
     if !is_absolute_path(&path) {
         return Err(BridgeError::invalid("path"));
     }
-    blocking(move || {
-        generate_identity(Path::new(&path)).map_err(|error| key_file_error(&error))
-    })
-    .await
+    blocking(move || generate_identity(Path::new(&path)).map_err(|error| key_file_error(&error)))
+        .await
 }
 
 pub async fn public_keys(path: String) -> Result<Vec<String>, BridgeError> {
@@ -520,7 +517,7 @@ mod tests {
     use database_backup_history::{
         ConnectionProfile, DATABASE_FILE, ExecutionStatus, NewArtifact, NewConnection,
     };
-    use serde_json::{Value, json};
+    use serde_json::Value;
     use tempfile::TempDir;
 
     use super::*;
@@ -714,7 +711,10 @@ mod tests {
         assert_eq!(ids.len(), 2);
         assert!(ids.contains(&verified.as_str()));
         assert!(ids.contains(&failed.as_str()));
-        let failure = listed.iter().find(|artifact| artifact.id == failed).unwrap();
+        let failure = listed
+            .iter()
+            .find(|artifact| artifact.id == failed)
+            .unwrap();
         assert_eq!(failure.status, OperationStatus::Failed);
         assert_eq!(failure.error_code, Some("backup_failed"));
         let missing = artifacts(path, "outra".to_owned()).await.unwrap_err();

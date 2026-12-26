@@ -1,0 +1,177 @@
+<ng-container *transloco="let t">
+  <app-page-header [overline]="selected()?.name ?? null" [title]="t('backups.title')">
+    @if (selected(); as connection) {
+      @if (connection.engine !== 'sqlite') {
+        <a appButton="secondary" [routerLink]="['/connections', connection.name, 'test']">{{
+          t('backups.testConnection')
+        }}</a>
+      }
+      <a
+        appButton="primary"
+        routerLink="/backups/new"
+        [queryParams]="{ connection: connection.name }"
+        >{{ t('backups.new') }}</a
+      >
+    }
+  </app-page-header>
+
+  @if (connections.error()) {
+    <app-error-alert [title]="t('connections.loadError')" [error]="connections.error()" />
+    <button appButton="secondary" type="button" class="self-start" (click)="connections.reload()">
+      {{ t('common.retry') }}
+    </button>
+  } @else if (connections.hasValue()) {
+    @if (selected(); as connection) {
+      @if (connections.value().length > 1) {
+        <app-field class="max-w-[360px]" [label]="t('backups.chooseConnection')">
+          <select appControl (change)="select($event)">
+            @for (item of connections.value(); track item.name) {
+              <option [value]="item.name" [selected]="item.name === connection.name">
+                {{ item.name }} · {{ engines[item.engine] }}
+              </option>
+            }
+          </select>
+        </app-field>
+      }
+
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <app-info-card
+          [label]="t('backups.cards.connection')"
+          [title]="engines[connection.engine]"
+          [detail]="address(connection)"
+        />
+        <app-info-card
+          [label]="t('backups.cards.storage')"
+          [title]="t('backups.cards.local')"
+          [detail]="directory()"
+        />
+        <app-info-card
+          [label]="t('backups.cards.capabilities', { engine: engines[connection.engine] })"
+          [title]="t('backups.cards.capabilitiesValue')"
+          [detail]="
+            connection.engine === 'postgresql'
+              ? t('backups.cards.compressionPg')
+              : t('backups.cards.compression')
+          "
+        />
+      </div>
+
+      @if (artifacts.error()) {
+        <app-error-alert [title]="t('backups.loadError')" [error]="artifacts.error()" />
+        <button appButton="secondary" type="button" class="self-start" (click)="artifacts.reload()">
+          {{ t('common.retry') }}
+        </button>
+      } @else if (artifacts.hasValue()) {
+        @let items = artifacts.value();
+        @if (items.length === 0) {
+          <app-note>{{ t('backups.empty') }}</app-note>
+        } @else {
+          <div class="card overflow-x-auto">
+            <table class="data-table min-w-[860px]">
+              <caption class="sr-only">
+                {{
+                  t('backups.title')
+                }}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('backups.columns.id') }}</th>
+                  <th scope="col">{{ t('backups.columns.startedAt') }}</th>
+                  <th scope="col">{{ t('backups.columns.size') }}</th>
+                  <th scope="col">{{ t('backups.columns.protection') }}</th>
+                  <th scope="col">{{ t('backups.columns.status') }}</th>
+                  <th scope="col">{{ t('backups.columns.actions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (artifact of items; track artifact.id) {
+                  <tr>
+                    <td class="font-mono">
+                      @if (restorable(artifact)) {
+                        <a
+                          class="text-fg hover:text-fg-strong"
+                          [routerLink]="['/backups', artifact.id]"
+                          [queryParams]="{ connection: connection.name }"
+                          >{{ artifact.id }}</a
+                        >
+                      } @else {
+                        <span class="text-fg-subtle">{{ artifact.id }}</span>
+                      }
+                    </td>
+                    <td class="text-fg-muted">{{ artifact.startedAt | dateTime }}</td>
+                    <td class="text-fg-muted">
+                      {{ artifact.sizeBytes === null ? '—' : (artifact.sizeBytes | fileSize) }}
+                    </td>
+                    <td>
+                      <div class="flex flex-wrap gap-1.5">
+                        @if (artifact.encrypted) {
+                          <app-tag icon="encrypted">{{ t('backups.encrypted') }}</app-tag>
+                        }
+                        @if (artifact.compressed) {
+                          <app-tag icon="compressed">{{ t('backups.compressed') }}</app-tag>
+                        }
+                        @if (!artifact.encrypted && !artifact.compressed) {
+                          <span class="text-fg-subtle">—</span>
+                        }
+                      </div>
+                    </td>
+                    <td>
+                      <div class="flex flex-col items-start gap-1">
+                        <app-operation-status [status]="artifact.status" />
+                        @if (artifact.status === 'failed' || artifact.status === 'cancelled') {
+                          <span class="text-[13px] text-fg-subtle">{{
+                            t('backups.nothingPublished')
+                          }}</span>
+                        }
+                      </div>
+                    </td>
+                    <td>
+                      <div class="flex gap-2">
+                        @if (restorable(artifact)) {
+                          <a
+                            appButton="secondary"
+                            size="sm"
+                            [routerLink]="['/backups', artifact.id]"
+                            [queryParams]="{ connection: connection.name }"
+                            [attr.aria-label]="t('backups.verify') + ' ' + artifact.id"
+                            >{{ t('backups.verify') }}</a
+                          >
+                          <a
+                            appButton="secondary"
+                            size="sm"
+                            routerLink="/restores"
+                            [queryParams]="{ connection: connection.name, backup: artifact.id }"
+                            [attr.aria-label]="t('backups.restore') + ' ' + artifact.id"
+                            >{{ t('backups.restore') }}</a
+                          >
+                        } @else if (artifact.errorCode) {
+                          <a
+                            appButton="secondary"
+                            size="sm"
+                            [routerLink]="['/backups', artifact.id]"
+                            [queryParams]="{ connection: connection.name }"
+                            [attr.aria-label]="t('backups.viewError') + ' ' + artifact.id"
+                            >{{ t('backups.viewError') }}</a
+                          >
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      } @else {
+        <p role="status" class="m-0 text-sm text-fg-muted">{{ t('backups.loading') }}</p>
+      }
+    } @else {
+      <app-note>{{ t('backups.noConnections') }}</app-note>
+      <a appButton="primary" class="self-start" routerLink="/connections/new">{{
+        t('backups.addConnection')
+      }}</a>
+    }
+  } @else {
+    <p role="status" class="m-0 text-sm text-fg-muted">{{ t('backups.loading') }}</p>
+  }
+</ng-container>

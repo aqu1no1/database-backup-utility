@@ -45,7 +45,10 @@ pub async fn open_backup(
         .map_err(|error| OperationError::from_source(ErrorCode::BackupCorrupted, &error))?;
     let Some(manifest) = manifest.filter(|manifest| manifest.content.is_some()) else {
         if looks_encoded(file).await {
-            return Err(OperationError::new(ErrorCode::BackupIncompatible, MISSING_MANIFEST));
+            return Err(OperationError::new(
+                ErrorCode::BackupIncompatible,
+                MISSING_MANIFEST,
+            ));
         }
         if identity.is_some() {
             warn!(
