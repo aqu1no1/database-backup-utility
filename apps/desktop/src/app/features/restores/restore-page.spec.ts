@@ -88,7 +88,7 @@ describe('RestorePage', () => {
     ]);
     expect(element.textContent).toContain('Restauração concluída');
     expect(element.textContent).toContain('localhost:5432/my_database_restore');
-    expect(element.textContent).toContain('pg_restore · 16.4');
+    expect(element.textContent).toMatch(/pg_restore\s+· 16\.4/);
   });
 
   it('only overwrites after the exact database name is typed', async () => {
