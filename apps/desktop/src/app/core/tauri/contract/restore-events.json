@@ -1,0 +1,5 @@
+[
+  { "kind": "stage", "stage": "opening" },
+  { "kind": "stage", "stage": "preparing" },
+  { "kind": "stage", "stage": "restoring" }
+]

@@ -9,6 +9,8 @@ import {
   EngineCapabilities,
   HistoryItem,
   NewConnection,
+  RestoreRequest,
+  RestoreUpdate,
   Settings,
   Verification,
 } from './backend.models';
@@ -25,6 +27,13 @@ export interface Backend {
   startBackup(request: BackupRequest): Observable<BackupUpdate>;
   cancelBackup(): Observable<boolean>;
   verifyBackup(id: string, identity: string | null): Observable<Verification>;
+  checkRestore(
+    connection: string,
+    backup: string,
+    identity: string | null,
+  ): Observable<Verification>;
+  startRestore(request: RestoreRequest): Observable<RestoreUpdate>;
+  cancelRestore(): Observable<boolean>;
   generateKey(path: string): Observable<string>;
   publicKeys(path: string): Observable<readonly string[]>;
   listHistory(): Observable<readonly HistoryItem[]>;

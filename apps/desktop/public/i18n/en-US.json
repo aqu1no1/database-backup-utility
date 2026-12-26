@@ -2,9 +2,6 @@
   "common": {
     "retry": "Try again"
   },
-  "comingSoon": {
-    "description": "This screen is still under construction."
-  },
   "nav": {
     "label": "Main navigation",
     "activeConnection": "Active connection",
@@ -381,6 +378,112 @@
       "verifyError": "Verification failed",
       "notFound": "Backup not found for this connection.",
       "failedNote": "This backup cannot be restored."
+    }
+  },
+  "restores": {
+    "overline": "Restore · {{ connection }}",
+    "overlineBackup": "Restore {{ backup }} · {{ engine }}",
+    "steps": {
+      "label": "Restore steps",
+      "backup": "Backup",
+      "destination": "Destination",
+      "confirm": "Confirmation",
+      "run": "Restore"
+    },
+    "back": "Back",
+    "cancel": "Cancel",
+    "continue": "Continue",
+    "backToBackups": "Back to backups",
+    "backup": {
+      "title": "Choose the backup",
+      "only": "Only backups with a verified checksum are listed.",
+      "empty": "No backup of this connection can be restored yet.",
+      "unavailable": "Backup {{ backup }} cannot be restored: it does not exist in this connection or has no verified checksum. Choose another one.",
+      "identity": "Private key",
+      "identityHelp": "This backup is encrypted with age. Choose the identity file with the private key of one of the recipients. The key is used only for this restore and is never shown.",
+      "identityMissing": "Without the private key, this backup cannot be restored.",
+      "checking": "Checking the backup…",
+      "checked": "Backup checked",
+      "checkError": "This backup cannot be restored now",
+      "identityInvalid": "The chosen file is not a valid age private key or could not be read."
+    },
+    "destination": {
+      "title": "Where to restore?",
+      "legend": "Restore destination",
+      "recommended": "Recommended",
+      "dataLoss": "Data loss",
+      "separate": "Separate database",
+      "separateText": "Creates a new database. Your current data is not touched.",
+      "separateFile": "New file",
+      "separateFileText": "Writes the restore to another file. The current file is not touched.",
+      "databaseName": "New database name",
+      "file": "Destination file",
+      "server": "on server {{ server }}",
+      "overwrite": "Overwrite the source",
+      "overwriteText": "Replaces the current content of {{ name }}. Requires explicit confirmation.",
+      "overwriteFileText": "Replaces {{ name }}. The current file is kept as {{ previous }}.",
+      "unsupported": "On {{ engine }}, restores only go to a new database; {{ name }} cannot be overwritten.",
+      "capabilitiesError": "Could not check whether overwriting is supported",
+      "exists": "This destination already exists and will not be overwritten. Choose another one.",
+      "invalid": "Invalid destination. Check the name or the folder.",
+      "start": "Restore to the separate database",
+      "startFile": "Restore to the new file",
+      "toConfirm": "Continue to confirmation"
+    },
+    "confirm": {
+      "badge": "Destructive action",
+      "title": "Overwrite {{ name }}?",
+      "text": "The current content will be replaced and open connections to the database will be closed. The current database stays on the server as {{ previous }}, but this app does not bring it back.",
+      "fileText": "The file will be replaced by the restore. The current file is kept next to it as {{ previous }}.",
+      "source": "Source",
+      "target": "Destination",
+      "type": "Type {{ name }} to confirm",
+      "submit": "Overwrite and restore"
+    },
+    "run": {
+      "title": "Restore in progress",
+      "running": "In progress",
+      "stages": {
+        "opening": "Opening the backup",
+        "preparing": "Checking backup and destination",
+        "restoring": "Restoring"
+      },
+      "waiting": "waiting",
+      "noTotal": "no known total",
+      "cancel": "Cancel safely"
+    },
+    "result": {
+      "doneTitle": "Restore completed",
+      "done": "Completed",
+      "failedTitle": "Restore failed",
+      "failed": "Failed",
+      "cancelledTitle": "Restore cancelled",
+      "cancelled": "Cancelled",
+      "objects": "Restored objects",
+      "objectsHint": "for example, tables",
+      "collectionsHint": "for example, collections",
+      "duration": "Duration",
+      "target": "Destination",
+      "tool": "Tool",
+      "backup": "Backup",
+      "checksum": "checksum verified",
+      "previous": "Previous version kept as",
+      "failedText": "The restore did not finish",
+      "unchanged": "The destination was not changed.",
+      "overwriteFailed": "Check the destination: if {{ name }} is not there, the previous version is kept as {{ previous }}.",
+      "fileInUse": "Close the programs using the file before trying again.",
+      "definer": "The connection user cannot create objects with the DEFINER stored in this backup.",
+      "busy": "Another operation is in progress. Wait for it to finish or cancel it.",
+      "cancelledText": "The operation was interrupted. The destination was not changed.",
+      "history": "View in history",
+      "retry": "Try again"
+    },
+    "tools": {
+      "postgresql": "pg_restore",
+      "mysql": "mysql",
+      "mariadb": "mariadb",
+      "mongodb": "mongorestore",
+      "sqlite": "file copy"
     }
   },
   "keys": {

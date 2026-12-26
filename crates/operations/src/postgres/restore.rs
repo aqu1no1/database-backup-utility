@@ -132,6 +132,11 @@ pub async fn prepare(
 
 impl PreparedRestore {
     #[must_use]
+    pub fn tool_version(&self) -> String {
+        self.tools.version().to_string()
+    }
+
+    #[must_use]
     pub fn database_state(&self) -> DatabaseState {
         self.state
     }

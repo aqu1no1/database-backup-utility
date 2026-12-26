@@ -1,7 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { AppError, ERROR_CODES } from '../backend/backend.models';
-import { BackupUpdate, NewConnection } from '../backend/backend.models';
+import {
+  BackupUpdate,
+  NewConnection,
+  RestoreRequest,
+  RestoreUpdate,
+} from '../backend/backend.models';
 import artifacts from './contract/artifacts.json';
 import backupEvents from './contract/backup-events.json';
 import backupResult from './contract/backup-result.json';
@@ -11,6 +16,9 @@ import connections from './contract/connections.json';
 import errorCodes from './contract/error-codes.json';
 import history from './contract/history.json';
 import newConnection from './contract/new-connection.json';
+import restoreEvents from './contract/restore-events.json';
+import restoreRequests from './contract/restore-requests.json';
+import restoreResult from './contract/restore-result.json';
 import settings from './contract/settings.json';
 import verification from './contract/verification.json';
 import {
@@ -131,7 +139,12 @@ describe('TauriBackend', () => {
 
     await expect(
       firstValueFrom(
-        tauri.startBackup({ connection: 'prod', compress: false, recipients: [], recipientsFile: null }),
+        tauri.startBackup({
+          connection: 'prod',
+          compress: false,
+          recipients: [],
+          recipientsFile: null,
+        }),
       ),
     ).rejects.toEqual(new AppError('backup_failed'));
   });
@@ -163,6 +176,38 @@ describe('TauriBackend', () => {
       ['keys_public', { path: '/home/user/backup.key' }],
       ['plugin:dialog|save', { options: {} }],
     ]);
+  });
+
+  it('sends both restore destinations and streams the stages and the result', async () => {
+    const tauri = backend(async (command, args) => {
+      if (command !== 'restore_start') {
+        return command === 'restore_check' ? verification : true;
+      }
+      const channel = args?.['onEvent'] as EventChannel;
+      for (const event of restoreEvents) {
+        channel.onmessage(event);
+      }
+      return restoreResult;
+    });
+
+    expect(await firstValueFrom(tauri.checkRestore('prod', 'bkp-1', null))).toEqual(verification);
+    expect(calls[0]).toEqual({
+      command: 'restore_check',
+      args: { connection: 'prod', backup: 'bkp-1', identity: null },
+    });
+    for (const request of restoreRequests as RestoreRequest[]) {
+      const updates: RestoreUpdate[] = [];
+      await new Promise<void>((resolve, reject) =>
+        tauri.startRestore(request).subscribe({
+          next: (update) => updates.push(update),
+          error: reject,
+          complete: resolve,
+        }),
+      );
+      expect(updates).toEqual([...restoreEvents, { kind: 'done', result: restoreResult }]);
+      expect(calls.at(-1)?.args?.['request']).toEqual(request);
+    }
+    expect(await firstValueFrom(tauri.cancelRestore())).toBe(true);
   });
 
   it('returns no file when the dialog is closed', async () => {

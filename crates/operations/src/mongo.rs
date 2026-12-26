@@ -434,6 +434,11 @@ pub async fn prepare_restore(
 }
 
 impl PreparedRestore {
+    #[must_use]
+    pub fn tool_version(&self) -> String {
+        self.tools.version().to_string()
+    }
+
     pub async fn run(self, cancellation: &Cancellation) -> Result<RestoreOutcome, OperationError> {
         let Self {
             request,
@@ -539,7 +544,8 @@ async fn require_missing(admin: &Admin, name: &str) -> Result<(), OperationError
             format!(
                 "o banco {name} já existe ({collections} coleção(ões)); no MongoDB o restore só cria bancos novos, escolha outro --target-database"
             ),
-        )),
+        )
+        .with_reason("exists")),
         Err(error) => Err(OperationError::new(
             ErrorCode::RestoreFailed,
             error.to_string(),

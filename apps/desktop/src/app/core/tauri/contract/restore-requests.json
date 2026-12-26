@@ -1,0 +1,14 @@
+[
+  {
+    "connection": "prod",
+    "backup": "bkp-1",
+    "identity": "/home/user/backup.key",
+    "destination": { "kind": "separate", "target": "app_restore" }
+  },
+  {
+    "connection": "prod",
+    "backup": "bkp-1",
+    "identity": null,
+    "destination": { "kind": "overwrite", "confirmation": "app" }
+  }
+]

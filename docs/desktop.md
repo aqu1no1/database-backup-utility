@@ -4,8 +4,8 @@ O app desktop fica em `apps/desktop`: Angular 22 standalone, TypeScript estrito,
 gerenciado por PNPM no workspace da raiz (`pnpm-workspace.yaml` e `pnpm-lock.yaml`). Já existem o
 design system (Tailwind CSS v4, tema escuro e claro, componentes compartilhados) e o shell com a
 sidebar (DB-26), o i18n com Transloco (DB-25), o contrato com o backend (DB-52 e DB-24), o Tauri
-(DB-45) e as telas Configurações, Painel, Histórico, Agendamentos, Conexões (DB-48) e Backups (DB-49).
-Restauração entra no próximo card do milestone v0.4.0 do épico DB-16 (DB-50).
+(DB-45) e as telas Configurações, Painel, Histórico, Agendamentos, Conexões (DB-48), Backups (DB-49)
+e Restauração (DB-50).
 
 O design de referência fica no repositório de designs, em `database-backup-utility/` (telas em
 `design-source/`, tokens em `angular/`).
@@ -141,6 +141,9 @@ instalador é gerado.
 | `backup_start` | `startBackup()` | Backup full a partir da conexão salva, com a senha do keychain, o executor e a pasta das Configurações (`<pasta>/<conexão>/`), zstd e destinatários age opcionais; etapa e bytes gravados chegam por um `Channel` (`{ kind: 'stage' \| 'bytes' }`) |
 | `backup_cancel` | `cancelBackup()` | Cancela a operação em andamento; a saída parcial é apagada e nada é publicado |
 | `backup_verify` | `verifyBackup()` | Checksum, estrutura e manifesto, como o `dbu verify`; backup criptografado exige o caminho da chave privada |
+| `restore_check` | `checkRestore()` | Confere o backup antes do wizard avançar, sem mudar nada: arquivo, checksum, estrutura, SGBD da conexão e chave privada |
+| `restore_start` | `startRestore()` | Restaura um backup do histórico na conexão de origem. O destino é `{ kind: 'separate', target }` (banco ou arquivo novo) ou `{ kind: 'overwrite', confirmation }`; a etapa chega por um `Channel` (`{ kind: 'stage' }`) |
+| `restore_cancel` | `cancelRestore()` | Cancela a operação em andamento pelo mesmo caminho da CLI |
 | `keys_generate` | `generateKey()` | Gera uma chave age no caminho escolhido (0600, sem sobrescrever) e devolve só a pública |
 | `keys_public` | `publicKeys()` | Chave pública de um arquivo de chave privada |
 | `plugin:dialog\|save` | `chooseSaveFile()` | Diálogo nativo de salvar arquivo (onde gravar a chave privada) |
@@ -197,6 +200,26 @@ instalador é gerado.
   crate compartilhada; a CLI usa os mesmos módulos, com os mesmos códigos de saída.
 - O backup roda numa thread de bloqueio com o runtime do Tauri, porque o histórico (rusqlite) não pode
   ser compartilhado entre threads enquanto o backup espera o dump.
+
+## Restauração (DB-50)
+
+Uma tela só, `/restores?connection=<nome>&backup=<id>`, com quatro etapas:
+
+| Etapa | O que mostra |
+| --- | --- |
+| R1 Backup | Só backups com checksum conferido. Backup criptografado pede o arquivo da chave privada, conferida logo depois da escolha. Se o backup pedido na URL não puder ser restaurado, a tela avisa e não escolhe outro no lugar |
+| R2 Destino | "Banco separado" (ou "Arquivo novo" no SQLite), com nome editável, ou "Sobrescrever a origem", habilitado só no PostgreSQL e no SQLite, conforme `engines_capabilities`. Banco separado vai direto para a R4 |
+| R3 Confirmação | Pede o nome exato do banco, ou do arquivo no SQLite, e diz com que nome a versão atual fica guardada |
+| R4 Restauração | Etapa em andamento e cancelamento; no fim, objetos, duração, destino, ferramenta e a versão anterior, ou a falha por `code` |
+
+- A regra fica em `crates/operations/src/desktop/restores.rs`, que chama o mesmo `prepare`/`run` de cada
+  SGBD usado pela CLI, com o mesmo registro no histórico. O Rust confere de novo o suporte à
+  sobrescrita e a confirmação.
+- Destino que já existe volta como `invalid_input` com `field = "target"` e `reason = "exists"`, e a
+  tela retorna à R2. `DEFINER` recusado pelo MySQL ou MariaDB usa `reason = "definer"`.
+- O restore não informa bytes nem porcentagem, porque as ferramentas não informam um total.
+- No PostgreSQL, a sobrescrita mantém o banco atual como `<banco>__previous_<data>`. O texto da R3 diz
+  isso, diferente do design, que afirma que o conteúdo não poderá ser recuperado.
 
 ## Comandos
 

@@ -1,8 +1,5 @@
 import { Routes } from '@angular/router';
 
-const comingSoon = () =>
-  import('./features/coming-soon/coming-soon-page').then((m) => m.ComingSoonPage);
-
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   {
@@ -30,15 +27,17 @@ export const routes: Routes = [
   },
   {
     path: 'backups/new',
-    loadComponent: () =>
-      import('./features/backups/new-backup-page').then((m) => m.NewBackupPage),
+    loadComponent: () => import('./features/backups/new-backup-page').then((m) => m.NewBackupPage),
   },
   {
     path: 'backups/:id',
     loadComponent: () =>
       import('./features/backups/backup-detail-page').then((m) => m.BackupDetailPage),
   },
-  { path: 'restores', loadComponent: comingSoon, data: { titleKey: 'nav.restores' } },
+  {
+    path: 'restores',
+    loadComponent: () => import('./features/restores/restore-page').then((m) => m.RestorePage),
+  },
   {
     path: 'schedules',
     loadComponent: () => import('./features/schedules/schedules-page').then((m) => m.SchedulesPage),

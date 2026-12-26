@@ -14,6 +14,9 @@ import {
   HistoryItem,
   OperationKind,
   OperationStatus,
+  RESTORE_STAGES,
+  RestoreResult,
+  RestoreUpdate,
   SUPPORT_LEVELS,
   ServerEngine,
   Settings,
@@ -190,6 +193,26 @@ export function parseBackupEvent(value: unknown): BackupUpdate {
   }
   if (fields['kind'] === 'stage') {
     return { kind: 'stage', stage: oneOf(fields, 'stage', BACKUP_STAGES) };
+  }
+  throw malformed();
+}
+
+export function parseRestoreResult(value: unknown): RestoreResult {
+  const fields = record(value);
+  return {
+    id: text(fields, 'id'),
+    target: text(fields, 'target'),
+    previous: optionalText(fields, 'previous'),
+    objects: count(fields, 'objects'),
+    toolVersion: optionalText(fields, 'toolVersion'),
+    durationMs: count(fields, 'durationMs'),
+  };
+}
+
+export function parseRestoreEvent(value: unknown): RestoreUpdate {
+  const fields = record(value);
+  if (fields['kind'] === 'stage') {
+    return { kind: 'stage', stage: oneOf(fields, 'stage', RESTORE_STAGES) };
   }
   throw malformed();
 }

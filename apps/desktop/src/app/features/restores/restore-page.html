@@ -1,0 +1,503 @@
+<ng-container *transloco="let t">
+  @if (connections.error()) {
+    <app-page-header [title]="t('restores.backup.title')" />
+    <app-error-alert [title]="t('connections.loadError')" [error]="connections.error()" />
+    <button appButton="secondary" type="button" class="self-start" (click)="connections.reload()">
+      {{ t('common.retry') }}
+    </button>
+  } @else if (!connections.hasValue()) {
+    <app-page-header [title]="t('restores.backup.title')" />
+    <p role="status" class="m-0 text-sm text-fg-muted">{{ t('connections.loading') }}</p>
+  } @else if (selected(); as source) {
+    @switch (step()) {
+      @case ('backup') {
+        <app-page-header
+          [overline]="t('restores.overline', { connection: source.name })"
+          [title]="t('restores.backup.title')"
+        />
+        <app-stepper [label]="t('restores.steps.label')" [steps]="steps(t)" />
+
+        @if (connections.value().length > 1) {
+          <app-field class="max-w-[360px]" [label]="t('backups.chooseConnection')">
+            <select appControl (change)="selectConnection($event)">
+              @for (item of connections.value(); track item.name) {
+                <option [value]="item.name" [selected]="item.name === source.name">
+                  {{ item.name }} · {{ engines[item.engine] }}
+                </option>
+              }
+            </select>
+          </app-field>
+        }
+
+        @if (artifacts.error()) {
+          <app-error-alert [title]="t('backups.loadError')" [error]="artifacts.error()" />
+          <button
+            appButton="secondary"
+            type="button"
+            class="self-start"
+            (click)="artifacts.reload()"
+          >
+            {{ t('common.retry') }}
+          </button>
+        } @else if (artifacts.isLoading()) {
+          <p role="status" class="m-0 text-sm text-fg-muted">{{ t('backups.loading') }}</p>
+        } @else {
+          @if (unavailable(); as missing) {
+            <app-alert
+              class="max-w-[860px]"
+              tone="warning"
+              [title]="t('restores.backup.checkError')"
+              >{{ t('restores.backup.unavailable', { backup: missing }) }}</app-alert
+            >
+          }
+          @if (restorable().length === 0) {
+            <app-note class="max-w-[860px]">{{ t('restores.backup.empty') }}</app-note>
+          } @else {
+            <fieldset class="m-0 flex max-w-[860px] flex-col gap-3 border-0 p-0">
+              <legend class="mb-3 p-0 text-sm text-fg-muted">
+                {{ t('restores.backup.only') }}
+              </legend>
+              @for (item of restorable(); track item.id) {
+                <app-option-card
+                  name="restore-backup"
+                  [label]="item.id"
+                  [selected]="item.id === backupId()"
+                  (choose)="selectBackup(item.id)"
+                >
+                  <span class="flex flex-wrap items-center gap-3">
+                    <span>{{ item.startedAt | dateTime }}</span>
+                    @if (item.sizeBytes !== null) {
+                      <span>{{ item.sizeBytes | fileSize }}</span>
+                    }
+                    @if (item.encrypted) {
+                      <app-tag icon="encrypted">{{ t('backups.encrypted') }}</app-tag>
+                    }
+                    @if (item.compressed) {
+                      <app-tag icon="compressed">{{ t('backups.compressed') }}</app-tag>
+                    }
+                    <app-status-badge tone="success">{{
+                      t('operations.status.verified')
+                    }}</app-status-badge>
+                  </span>
+                </app-option-card>
+              }
+            </fieldset>
+          }
+
+          @if (artifact()?.encrypted) {
+            <section class="card flex max-w-[860px] flex-col gap-3 p-6">
+              <app-file-picker
+                [label]="t('restores.backup.identity')"
+                [path]="identity()"
+                [emptyLabel]="t('keys.noFile')"
+                [chooseLabel]="t('keys.choose')"
+                [changeLabel]="t('keys.change')"
+                (pick)="chooseIdentity()"
+              />
+              <p class="m-0 text-sm leading-normal text-fg-muted">
+                {{ t('restores.backup.identityHelp') }}
+              </p>
+              @if (!identity()) {
+                <p id="restore-identity-missing" class="m-0 text-[13px] text-fg-subtle">
+                  {{ t('restores.backup.identityMissing') }}
+                </p>
+              }
+            </section>
+          }
+
+          @if (checkError(); as error) {
+            <app-error-alert
+              class="max-w-[860px]"
+              [title]="t('restores.backup.checkError')"
+              [error]="error"
+              [note]="invalidIdentity() ? t('restores.backup.identityInvalid') : ''"
+            />
+          }
+          @if (checking()) {
+            <p role="status" class="m-0 text-sm text-fg-muted">
+              {{ t('restores.backup.checking') }}
+            </p>
+          } @else if (checked()) {
+            <app-status-badge class="self-start" role="status" tone="success">{{
+              t('restores.backup.checked')
+            }}</app-status-badge>
+          }
+
+          <div class="flex flex-wrap gap-3">
+            <button
+              appButton="primary"
+              type="button"
+              [disabled]="!artifact() || checking() || (artifact()?.encrypted && !identity())"
+              [attr.aria-describedby]="
+                artifact()?.encrypted && !identity() ? 'restore-identity-missing' : null
+              "
+              (click)="continueFromBackup()"
+            >
+              {{ t('restores.continue') }}
+            </button>
+            <a
+              appButton="secondary"
+              routerLink="/backups"
+              [queryParams]="{ connection: source.name }"
+              >{{ t('restores.cancel') }}</a
+            >
+          </div>
+        }
+      }
+
+      @case ('destination') {
+        @let isFile = source.engine === 'sqlite';
+        <app-page-header
+          [overline]="
+            t('restores.overlineBackup', { backup: backupId(), engine: engines[source.engine] })
+          "
+          [title]="t('restores.destination.title')"
+        />
+        <app-stepper [label]="t('restores.steps.label')" [steps]="steps(t)" />
+
+        @if (capabilities.error()) {
+          <app-error-alert
+            class="max-w-[860px]"
+            [title]="t('restores.destination.capabilitiesError')"
+            [error]="capabilities.error()"
+          />
+          <button
+            appButton="secondary"
+            type="button"
+            class="self-start"
+            (click)="capabilities.reload()"
+          >
+            {{ t('common.retry') }}
+          </button>
+        }
+
+        <fieldset class="m-0 flex max-w-[860px] flex-col gap-3 border-0 p-0">
+          <legend class="mb-3 p-0 text-sm text-fg-muted">
+            {{ t('restores.destination.legend') }}
+          </legend>
+          <app-option-card
+            name="restore-destination"
+            [label]="
+              isFile ? t('restores.destination.separateFile') : t('restores.destination.separate')
+            "
+            [selected]="destination() === 'separate'"
+            (choose)="destination.set('separate')"
+          >
+            <app-tag class="self-start">{{ t('restores.destination.recommended') }}</app-tag>
+            <span>{{
+              isFile
+                ? t('restores.destination.separateFileText')
+                : t('restores.destination.separateText')
+            }}</span>
+            @if (destination() === 'separate') {
+              @if (source.engine === 'sqlite') {
+                <app-file-picker
+                  [label]="t('restores.destination.file')"
+                  [path]="target()"
+                  [emptyLabel]="t('keys.noFile')"
+                  [chooseLabel]="t('keys.choose')"
+                  [changeLabel]="t('keys.change')"
+                  (pick)="chooseTarget()"
+                />
+                @if (targetError(); as reason) {
+                  <span role="alert" class="text-[13px] text-danger-fg">{{
+                    t('restores.destination.' + reason)
+                  }}</span>
+                }
+                @if (pickError(); as error) {
+                  <app-error-alert [title]="t('restores.destination.file')" [error]="error" />
+                }
+              } @else {
+                <app-field
+                  class="max-w-[480px]"
+                  [label]="t('restores.destination.databaseName')"
+                  [help]="
+                    t('restores.destination.server', { server: source.host + ':' + source.port })
+                  "
+                  [error]="targetError() ? t('restores.destination.' + targetError()) : null"
+                >
+                  <input
+                    appControl
+                    mono
+                    type="text"
+                    autocomplete="off"
+                    spellcheck="false"
+                    [value]="target()"
+                    (input)="typeTarget($event)"
+                  />
+                </app-field>
+              }
+            }
+          </app-option-card>
+
+          <app-option-card
+            name="restore-destination"
+            [label]="t('restores.destination.overwrite')"
+            [selected]="destination() === 'overwrite'"
+            [disabled]="!canOverwrite()"
+            [reason]="
+              capabilities.hasValue() && !canOverwrite()
+                ? t('restores.destination.unsupported', {
+                    engine: engines[source.engine],
+                    name: origin(),
+                  })
+                : null
+            "
+            (choose)="destination.set('overwrite')"
+          >
+            @if (canOverwrite()) {
+              <app-status-badge class="self-start" tone="warning">{{
+                t('restores.destination.dataLoss')
+              }}</app-status-badge>
+              <span>{{
+                isFile
+                  ? t('restores.destination.overwriteFileText', {
+                      name: address(),
+                      previous: previousPattern(),
+                    })
+                  : t('restores.destination.overwriteText', { name: origin() })
+              }}</span>
+            }
+          </app-option-card>
+        </fieldset>
+
+        <div class="flex flex-wrap gap-3">
+          <button
+            appButton="primary"
+            type="button"
+            [disabled]="destination() === 'separate' && !target().trim()"
+            (click)="continueFromDestination()"
+          >
+            {{
+              destination() === 'overwrite'
+                ? t('restores.destination.toConfirm')
+                : isFile
+                  ? t('restores.destination.startFile')
+                  : t('restores.destination.start')
+            }}
+          </button>
+          <button appButton="secondary" type="button" (click)="step.set('backup')">
+            {{ t('restores.back') }}
+          </button>
+        </div>
+      }
+
+      @case ('confirm') {
+        <app-stepper [label]="t('restores.steps.label')" [steps]="steps(t)" />
+        <form
+          class="m-0 flex w-full max-w-[560px] flex-col gap-5 self-center rounded-[18px] border border-warning-border bg-surface p-8"
+          aria-labelledby="restore-confirm-title"
+          (submit)="overwrite($event)"
+        >
+          <div class="flex flex-col gap-2.5">
+            <app-status-badge class="self-start" tone="warning">{{
+              t('restores.confirm.badge')
+            }}</app-status-badge>
+            <h1
+              id="restore-confirm-title"
+              class="m-0 text-2xl font-bold tracking-[-0.01em] break-all"
+            >
+              {{ t('restores.confirm.title', { name: origin() }) }}
+            </h1>
+            <p class="m-0 text-[15px] leading-normal text-fg-muted">
+              {{
+                source.engine === 'sqlite'
+                  ? t('restores.confirm.fileText', { previous: previousPattern() })
+                  : t('restores.confirm.text', { previous: previousPattern() })
+              }}
+            </p>
+          </div>
+          <dl
+            class="m-0 grid gap-3 rounded-xl border border-border bg-canvas p-4 text-[13px] sm:grid-cols-2"
+          >
+            <div class="flex flex-col gap-1">
+              <dt class="text-xs text-fg-subtle">{{ t('restores.confirm.source') }}</dt>
+              <dd class="m-0 font-mono break-all">{{ backupId() }}</dd>
+            </div>
+            <div class="flex flex-col gap-1">
+              <dt class="text-xs text-fg-subtle">{{ t('restores.confirm.target') }}</dt>
+              <dd class="m-0 font-mono break-all text-warning-fg">{{ address() }}</dd>
+            </div>
+          </dl>
+          <app-field [label]="t('restores.confirm.type', { name: origin() })">
+            <input
+              appControl
+              mono
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              [value]="confirmation()"
+              (input)="typeConfirmation($event)"
+            />
+          </app-field>
+          <div class="flex flex-wrap justify-end gap-3">
+            <button appButton="secondary" type="button" (click)="step.set('destination')">
+              {{ t('restores.back') }}
+            </button>
+            <button appButton="destructive" type="submit" [disabled]="!confirmed()">
+              {{ t('restores.confirm.submit') }}
+            </button>
+          </div>
+        </form>
+      }
+
+      @case ('run') {
+        <app-page-header
+          [overline]="
+            t('restores.overlineBackup', { backup: backupId(), engine: engines[source.engine] })
+          "
+          [title]="
+            phase() === 'running'
+              ? t('restores.run.title')
+              : t('restores.result.' + phase() + 'Title')
+          "
+        />
+        <app-stepper [label]="t('restores.steps.label')" [steps]="steps(t)" />
+
+        @switch (phase()) {
+          @case ('running') {
+            <section class="card flex max-w-[760px] flex-col gap-5 p-7">
+              <app-status-badge class="self-start" role="status" tone="running">{{
+                t('restores.run.running')
+              }}</app-status-badge>
+              <app-progress
+                [label]="stage() ? t('restores.run.stages.' + stage()) : t('restores.run.waiting')"
+                [valueText]="t('restores.run.noTotal')"
+              />
+              @if (cancelError(); as error) {
+                <app-error-alert [title]="t('restores.run.cancel')" [error]="error" />
+              }
+            </section>
+          }
+          @case ('done') {
+            <app-status-badge class="self-start" role="status" tone="success">{{
+              t('restores.result.done')
+            }}</app-status-badge>
+            @if (result(); as report) {
+              <div class="grid max-w-[1080px] gap-4 sm:grid-cols-2">
+                <app-metric-card [label]="t('restores.result.objects')">
+                  {{ report.objects }}
+                  <span detail class="text-[13px] text-fg-muted">{{
+                    source.engine === 'mongodb'
+                      ? t('restores.result.collectionsHint')
+                      : t('restores.result.objectsHint')
+                  }}</span>
+                </app-metric-card>
+                <app-metric-card [label]="t('restores.result.duration')">{{
+                  report.durationMs | duration
+                }}</app-metric-card>
+              </div>
+            }
+          }
+          @case ('cancelled') {
+            <app-alert
+              role="status"
+              class="max-w-[1080px]"
+              tone="warning"
+              [title]="t('restores.result.cancelledTitle')"
+              >{{ t('restores.result.cancelledText') }}</app-alert
+            >
+          }
+          @default {
+            <app-error-alert
+              class="max-w-[1080px]"
+              [title]="t('restores.result.failedText')"
+              [error]="failure()"
+              [note]="
+                failureReason() === 'busy'
+                  ? t('restores.result.busy')
+                  : failureReason() === 'definer'
+                    ? t('restores.result.definer')
+                    : destination() === 'separate'
+                      ? t('restores.result.unchanged')
+                      : ''
+              "
+            />
+            @if (destination() === 'overwrite' && failureReason() !== 'busy') {
+              <app-note class="max-w-[1080px]">
+                {{
+                  t('restores.result.overwriteFailed', {
+                    name: origin(),
+                    previous: previousPattern(),
+                  })
+                }}
+                @if (source.engine === 'sqlite') {
+                  {{ t('restores.result.fileInUse') }}
+                }
+              </app-note>
+            }
+          }
+        }
+
+        @if (phase() !== 'running') {
+          <section class="card max-w-[1080px] p-6">
+            <dl class="m-0 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div class="flex flex-col gap-1">
+                <dt class="text-[13px] text-fg-subtle">{{ t('restores.result.target') }}</dt>
+                <dd class="m-0 font-mono text-sm break-all">{{ address() }}</dd>
+              </div>
+              <div class="flex flex-col gap-1">
+                <dt class="text-[13px] text-fg-subtle">{{ t('restores.result.tool') }}</dt>
+                <dd class="m-0 font-mono text-sm">
+                  {{ t('restores.tools.' + source.engine) }}
+                  @if (result()?.toolVersion; as version) {
+                    · {{ version }}
+                  }
+                </dd>
+              </div>
+              <div class="flex flex-col gap-1">
+                <dt class="text-[13px] text-fg-subtle">{{ t('restores.result.backup') }}</dt>
+                <dd class="m-0 font-mono text-sm break-all">
+                  {{ backupId() }} · {{ t('restores.result.checksum') }}
+                </dd>
+              </div>
+              @if (result()?.previous; as previous) {
+                <div class="flex flex-col gap-1 sm:col-span-2 lg:col-span-3">
+                  <dt class="text-[13px] text-fg-subtle">{{ t('restores.result.previous') }}</dt>
+                  <dd class="m-0 font-mono text-sm break-all">{{ previous }}</dd>
+                </div>
+              }
+            </dl>
+          </section>
+        }
+
+        <div class="flex flex-wrap gap-3">
+          @if (phase() === 'running') {
+            <button
+              appButton="secondary"
+              type="button"
+              [disabled]="cancelling()"
+              (click)="cancel()"
+            >
+              {{ t('restores.run.cancel') }}
+            </button>
+          } @else {
+            @if (phase() === 'done') {
+              <a appButton="primary" routerLink="/history">{{ t('restores.result.history') }}</a>
+            } @else {
+              <button appButton="primary" type="button" (click)="step.set('destination')">
+                {{ t('restores.result.retry') }}
+              </button>
+            }
+            <a
+              appButton="secondary"
+              routerLink="/backups"
+              [queryParams]="{ connection: source.name }"
+              >{{ t('restores.backToBackups') }}</a
+            >
+          }
+        </div>
+      }
+    }
+  } @else {
+    <app-page-header [title]="t('restores.backup.title')" />
+    @if (connection()) {
+      <app-note>{{ t('backups.confirm.notFound') }}</app-note>
+    } @else {
+      <app-note>{{ t('backups.noConnections') }}</app-note>
+      <a appButton="primary" class="self-start" routerLink="/connections/new">{{
+        t('backups.addConnection')
+      }}</a>
+    }
+  }
+</ng-container>

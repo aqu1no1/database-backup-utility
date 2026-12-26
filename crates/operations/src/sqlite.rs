@@ -338,13 +338,20 @@ async fn execute_backup(
 }
 
 pub async fn prepare_restore(request: RestoreRequest) -> Result<PreparedRestore, OperationError> {
+    let history_path = History::default_path().map_err(|error| OperationError::internal(&error))?;
+    prepare_restore_in(request, &history_path).await
+}
+
+pub(crate) async fn prepare_restore_in(
+    request: RestoreRequest,
+    history_path: &Path,
+) -> Result<PreparedRestore, OperationError> {
     check_restore_source(&request.file)
         .await
         .map_err(|error| OperationError::source_file(&error))?;
     let target = std::path::absolute(&request.target)
         .map_err(|error| OperationError::from_source(ErrorCode::InvalidInput, &error))?;
-    let history_path = History::default_path().map_err(|error| OperationError::internal(&error))?;
-    if same_file(&target, &history_path) || same_file(&target, &request.file) {
+    if same_file(&target, history_path) || same_file(&target, &request.file) {
         return Err(OperationError::new(
             ErrorCode::InvalidInput,
             format!(
@@ -353,7 +360,7 @@ pub async fn prepare_restore(request: RestoreRequest) -> Result<PreparedRestore,
             ),
         ));
     }
-    let history = History::open(&history_path).map_err(|error| OperationError::internal(&error))?;
+    let history = History::open(history_path).map_err(|error| OperationError::internal(&error))?;
     let verified = verify_checksum(
         &request.file,
         &request.source,

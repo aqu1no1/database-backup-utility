@@ -26,6 +26,8 @@ import {
   ErrorCode,
   HistoryItem,
   NewConnection,
+  RestoreRequest,
+  RestoreUpdate,
   Settings,
   Verification,
 } from './backend.models';
@@ -53,6 +55,11 @@ export class MockBackend implements Backend {
   pauseBackups = false;
   readonly backups: BackupRequest[] = [];
 
+  pauseRestores = false;
+  readonly restores: RestoreRequest[] = [];
+
+  private readonly restoreGate = new Subject<'cancel'>();
+  private restoreRunning = false;
   private readonly backupGate = new Subject<'resume' | 'cancel'>();
   private backupRunning = false;
 
@@ -221,6 +228,81 @@ export class MockBackend implements Backend {
         throw new AppError('invalid_input', { field: 'identity' });
       }
       return mockVerification(artifact);
+    });
+  }
+
+  checkRestore(
+    connection: string,
+    backup: string,
+    identity: string | null,
+  ): Observable<Verification> {
+    return this.respond('checkRestore', () => {
+      const artifact = this.artifacts[connection]?.find(({ id }) => id === backup);
+      if (!artifact?.file) {
+        throw new AppError('backup_missing');
+      }
+      if (artifact.encrypted && !identity) {
+        throw new AppError('invalid_input', { field: 'identity' });
+      }
+      return mockVerification(artifact);
+    });
+  }
+
+  startRestore(request: RestoreRequest): Observable<RestoreUpdate> {
+    return defer(() => {
+      this.restores.push(request);
+      this.restoreRunning = true;
+      const code = this.failures.get('startRestore');
+      const connection = this.connections.find(({ name }) => name === request.connection);
+      const origin =
+        connection?.engine === 'sqlite' ? connection.path : (connection?.database ?? '');
+      const { destination } = request;
+      const overwrite = destination.kind === 'overwrite';
+      const target = overwrite ? origin : destination.target;
+      const failure = code
+        ? new AppError(code)
+        : !overwrite && target === origin
+          ? new AppError('invalid_input', { field: 'target', reason: 'exists' })
+          : null;
+      const separator = connection?.engine === 'sqlite' ? '.previous-' : '__previous_';
+      const head: RestoreUpdate[] = [
+        { kind: 'stage', stage: 'opening' },
+        { kind: 'stage', stage: 'preparing' },
+        { kind: 'stage', stage: 'restoring' },
+      ];
+      const done: RestoreUpdate = {
+        kind: 'done',
+        result: {
+          id: `rst_MOCK${this.restores.length}`,
+          target,
+          previous: overwrite ? `${origin}${separator}20261020T181000Z` : null,
+          objects: 42,
+          toolVersion: connection?.engine === 'sqlite' ? null : '16.4',
+          durationMs: 8_400,
+        },
+      };
+      const finish: Observable<RestoreUpdate> = this.pauseRestores
+        ? this.restoreGate.pipe(
+            take(1),
+            switchMap(() => throwError(() => new AppError('cancelled'))),
+          )
+        : failure
+          ? throwError(() => failure)
+          : of(done);
+      return concat(from(head), finish).pipe(
+        concatMap((update) =>
+          this.latencyMs > 0 ? timer(this.latencyMs).pipe(map(() => update)) : of(update),
+        ),
+        finalize(() => (this.restoreRunning = false)),
+      );
+    });
+  }
+
+  cancelRestore(): Observable<boolean> {
+    return this.respond('cancelRestore', () => {
+      const running = this.restoreRunning;
+      this.restoreGate.next('cancel');
+      return running;
     });
   }
 
