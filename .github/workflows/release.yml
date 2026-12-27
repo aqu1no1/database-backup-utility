@@ -7,6 +7,11 @@ on:
         description: 'Versão SemVer (ex.: v0.1.0)'
         required: true
         type: string
+      dry_run:
+        description: 'Ensaio: gera e testa os artefatos, sem criar tag nem release'
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -16,39 +21,75 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
-    name: Validar, compilar e publicar
-    if: github.ref == 'refs/heads/main'
+  validate:
+    name: Validar
+    if: inputs.dry_run || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
+      actions: read
     steps:
-      - name: Checkout main
+      - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-          persist-credentials: true
-
-      - name: Toolchain do rust-toolchain.toml
-        run: rustup toolchain install && rustc --version && cargo --version
-
-      - name: Validar versão, Cargo e CHANGELOG
+          persist-credentials: false
+      - name: Versão, Cargo e CHANGELOG
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
           test -f Cargo.lock || { echo 'Cargo.lock deve estar versionado.' >&2; exit 1; }
           python3 .github/scripts/release_notes.py \
             --version "$RELEASE_VERSION" --output release-notes.md
-          if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_VERSION"; then
+      - name: Tag e release ainda não existem
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_VERSION" --jq '.[].ref')
+          if grep -qxF "refs/tags/$RELEASE_VERSION" <<< "$tags"; then
             echo "Tag já existe: $RELEASE_VERSION" >&2
             exit 1
           fi
-          if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -qxF "$RELEASE_VERSION" <<< "$releases"; then
             echo "GitHub Release já existe: $RELEASE_VERSION" >&2
             exit 1
           fi
+      - name: CI verde neste commit da main
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion=$(gh api --method GET \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f head_sha="$GITHUB_SHA" -f branch=main -f event=push \
+            --jq '.workflow_runs[0].conclusion // "ausente ou em andamento"')
+          if [[ "$conclusion" != success ]]; then
+            echo "A CI de $GITHUB_SHA na main não está verde: $conclusion" >&2
+            exit 1
+          fi
+      - name: Guardar as notas da versão
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
+          retention-days: 7
 
+  build:
+    name: Compilar e testar o pacote
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain do rust-toolchain.toml
+        run: rustup toolchain install && rustc --version && cargo --version
       - name: Rustfmt
         run: cargo fmt --all -- --check
       - name: Clippy
@@ -59,13 +100,19 @@ jobs:
         run: cargo test --workspace --exclude database-backup-desktop --tests --locked
       - name: Build release Linux x86_64
         run: cargo build --locked --release -p database-backup-cli --bin dbu
-
       - name: Avisos de licença de terceiros (cargo-about)
+        env:
+          ABOUT_VERSION: '0.9.2'
+          ABOUT_SHA256: 9099a59e820c38a68b9d65f300662a567d56562f9a10f6aa4c7e86c17c2566af
         run: |
-          cargo install cargo-about --locked --version 0.9.2 --features cli
-          cargo about generate --locked --manifest-path apps/cli/Cargo.toml --config about.toml about.hbs > THIRD-PARTY-LICENSES.md
+          name="cargo-about-$ABOUT_VERSION-x86_64-unknown-linux-musl"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/about.tar.gz" \
+            "https://github.com/EmbarkStudios/cargo-about/releases/download/$ABOUT_VERSION/$name.tar.gz"
+          echo "$ABOUT_SHA256  $RUNNER_TEMP/about.tar.gz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/about.tar.gz"
+          "$RUNNER_TEMP/$name/cargo-about" about generate --locked \
+            --manifest-path apps/cli/Cargo.toml --config about.toml about.hbs > THIRD-PARTY-LICENSES.md
           test -s THIRD-PARTY-LICENSES.md
-
       - name: Empacotar e gerar checksums
         env:
           RELEASE_VERSION: ${{ inputs.version }}
@@ -75,7 +122,44 @@ jobs:
           ln -s dbu package/database-backup
           tar -C package -czf "dist/database-backup-linux-x86_64-${RELEASE_VERSION}.tar.gz" .
           (cd dist && sha256sum ./*.tar.gz > SHA256SUMS.txt)
+      - name: Testar o pacote
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          .github/scripts/smoke_package.sh \
+            "dist/database-backup-linux-x86_64-${RELEASE_VERSION}.tar.gz" "$RELEASE_VERSION"
+      - name: Guardar os artefatos
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
 
+  publish:
+    name: Publicar
+    needs: [validate, build]
+    if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+      - name: Notas da versão
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+      - name: Artefatos
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-dist
+          path: dist
+      - name: Conferir checksums
+        run: cd dist && sha256sum -c SHA256SUMS.txt
       - name: Criar tag e publicar GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | `.github/workflows/ci.yml` | PR e push na main | Rustfmt, Clippy, testes unitários, build, integração PostgreSQL e E2E de backup/restore; Angular quando disponível |
 | `.github/workflows/audit.yml` | Semanal + manual | Advisories RustSec (`cargo deny check advisories`) para pegar alertas novos sem PR |
-| `.github/workflows/release.yml` | **Apenas `workflow_dispatch`** | Validação, testes, build Linux, tag e GitHub Release |
+| `.github/workflows/release.yml` | **Apenas `workflow_dispatch`** | Validação, testes, build Linux, teste do pacote e, fora do ensaio, tag e GitHub Release |
 
 O job `Rust / PostgreSQL Integration` roda `cargo test --workspace --tests` com o cliente
 PostgreSQL 17 instalado e `DBU_REQUIRE_NATIVE=1`, então os cenários E2E rodam com os runners
@@ -37,8 +37,29 @@ possível ou registrar a exceção (ID, motivo, condição de remoção) em `seg
 O job `Tauri / Build & Smoke` compila o app desktop no Linux e confere que ele continua aberto. Os jobs
 de Rust excluem essa crate, que exige o WebKitGTK.
 
-Checks obrigatórios na `main`: `Rust / Quality & Unit`, `Rust / PostgreSQL Integration` e
-`Rust / Supply Chain`. Angular só passa a ser exigido depois de implementado.
+Check obrigatório na `main`: **`CI OK`**. Ele espera todos os outros jobs, aceita os que foram pulados
+de propósito e falha se algum falhar ou for cancelado. `Rust / Supply Chain` nunca é pulado.
+
+### Jobs pulados
+
+Em um PR, o job `Áreas alteradas` lê os arquivos do diff e o `.github/scripts/ci_changes.py` decide o
+que roda:
+
+| Mudança | Jobs de Rust | Angular | Tauri |
+| --- | --- | --- | --- |
+| Só documentação (`docs/`, `*.md`, licenças) | não | não | não |
+| Só Angular (`apps/desktop`, lockfile do pnpm) | não | sim | sim |
+| Só Rust (`crates/`, `apps/cli`, `src-tauri`, `Cargo.*`) | sim | não | sim |
+| Contrato da bridge, workflows ou caminho desconhecido | sim | sim | sim |
+
+Na `main` tudo roda sempre, em cada merge. Só execuções de PR são canceladas por um push mais novo.
+
+### Cache do Cargo
+
+`Swatinem/rust-cache` guarda as dependências compiladas em três caches: `quality`, `integration` e
+`tauri`. Os jobs de integração dividem o mesmo cache, gravado só pelo job do PostgreSQL, que compila o
+workspace inteiro. A chave inclui a toolchain e o `Cargo.lock`. O workflow Release não usa cache, para
+que o binário publicado saia de uma compilação limpa.
 
 ## Toolchain do Rust
 
@@ -93,7 +114,7 @@ O Dependabot propõe a correção; quem bloqueia o PR continua sendo o `cargo de
 
 - `pull_request`, **não** `pull_request_target`, para executar código de contribuidores.
 - Use permissões `contents: read` nos jobs de CI.
-- Somente o job de release possui permissão `contents: write`.
+- Somente o job `Publicar` do workflow Release possui permissão `contents: write`.
 - Não disponibilizar secrets em PRs de forks; testes usam credenciais efêmeras locais.
 - No setup do repositório, confirme que o `GITHUB_TOKEN` tem permissão de criar releases/tags
   no repositório, e que as regras de tags permitem escrita do GitHub Actions.

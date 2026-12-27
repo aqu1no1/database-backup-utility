@@ -41,14 +41,22 @@ cargo about generate --locked about.hbs > /tmp/THIRD-PARTY-LICENSES.md   # cargo
 
 6. Enviar via PR e fazer merge na `main` quando os checks passarem.
 
+## Ensaio
+
+Rode o workflow com `dry_run` marcado (é o padrão). Ele valida a versão e o changelog, compila, roda os
+testes, empacota e testa o pacote, sem criar tag nem release. Aceita qualquer branch, então dá para
+ensaiar o PR de release antes do merge. Os artefatos ficam 7 dias na página da execução.
+
 ## Publicação (somente manual)
 
 1. Acesse `Actions > Release > Run workflow` no GitHub.
-2. Selecione `main` e informe, por exemplo, `v0.1.0`.
-3. A pipeline valida a versão do workspace e a seção de changelog, ausência de tag,
-   formatação, Clippy, testes unitários, integração PostgreSQL e build da CLI.
-4. Após tudo passar, cria a **tag anotada na SHA validada**, envia ao repositório e
-   publica um GitHub Release com as notas da versão, tarball Linux x86_64 e SHA256SUMS.
+2. Selecione `main`, informe, por exemplo, `v0.1.0` e **desmarque `dry_run`**.
+3. `Validar` confere a versão do workspace, a seção do changelog, a ausência de tag e release e se a
+   CI deste commit na `main` está verde.
+4. `Compilar e testar o pacote` roda formatação, Clippy, testes unitários, integração e o build da CLI.
+   Depois extrai o tarball e faz backup, verify e restore de um SQLite com o binário empacotado.
+5. `Publicar`, o único job com permissão de escrita, confere os checksums, cria a **tag anotada na SHA
+   validada** e publica o GitHub Release com as notas, o tarball Linux x86_64 e o SHA256SUMS.
 
 ## Depois de publicar
 
@@ -60,7 +68,7 @@ cargo about generate --locked about.hbs > /tmp/THIRD-PARTY-LICENSES.md   # cargo
 
 - A primeira publicação só deve ocorrer quando a CLI realmente realizar backup/restore.
 - Não inclua `.env`, senhas, dumps, logs privados nem arquivos temporários nos artefatos.
-- O pipeline exige execução da `main`; não execute a partir de uma tag ou branch alternativa.
+- A publicação só roda na `main`; em outra branch, só o ensaio funciona.
 - Se o upload da release falhar **depois** de criar a tag, a tag já existirá; não force-push
   nem reescreva tags. Investigue e faça recuperação manual controlada.
 - Se regras de branch/tag impedirem criação de tags pelo GitHub Actions, configure
