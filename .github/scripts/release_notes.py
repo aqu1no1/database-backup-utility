@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 import tomllib
@@ -27,6 +28,9 @@ def extract(version: str, root: Path = ROOT) -> str:
         declared = pkg.get("version")
         if declared != {"workspace": True} and declared != plain:
             raise ValueError(f"{member} não usa a versão unificada {plain}.")
+    desktop = json.loads((root / "apps/desktop/package.json").read_text(encoding="utf-8")).get("version")
+    if desktop != plain:
+        raise ValueError(f"apps/desktop/package.json informa {desktop}; esperado {plain}.")
     changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     header = re.compile(r"^## \[(?P<version>[^\]]+)\](?:\s+-\s+(?P<date>\d{4}-\d{2}-\d{2}))?\s*$", re.M)
     sections = list(header.finditer(changelog))

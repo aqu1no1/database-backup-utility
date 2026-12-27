@@ -18,7 +18,10 @@ Para publicar, mova as entradas para uma nova seção com data real:
 Seção versionada: `[X.Y.Z] - AAAA-MM-DD`
 O workflow manual rejeita releases sem seção publicada e sem mudanças reais. -->
 
+## [0.4.0] - 2026-12-27
+
 ### Added
+- App desktop (Tauri + Angular) sobre o mesmo motor e o mesmo histórico da CLI, com Painel, Conexões, Backups, Restaurações, Histórico e Configurações, em `pt-BR` e `en-US`, com tema escuro ou claro. Pacote `.deb` para Linux x86_64; Agendamentos ainda é só uma prévia.
 - Desktop, fluxo de Restauração (R1 a R4): escolhe um backup com checksum conferido (pedindo a chave privada dos criptografados), restaura em um banco ou arquivo novo ou, no PostgreSQL e no SQLite, sobrescreve a origem depois de digitar o nome exato, guardando a versão anterior; mostra a etapa, permite cancelar e informa objetos, duração, destino e ferramenta, ou o erro por código.
 - Desktop, telas de Backups e chaves age (B1 a B5 e K1): lista os backups de cada conexão com tamanho, proteção e status; faz backup full com compressão zstd e criptografia age opcionais, mostrando a etapa e os bytes gravados; cancela com segurança, sem publicar nada; verifica checksum, estrutura e manifesto (pedindo a chave privada de backups criptografados); gera e consulta chaves age sem mostrar a chave privada.
 - Desktop, telas de Conexões (C1 a C4): lista as conexões com SGBD, endereço ou arquivo, usuário, TLS e se o último teste passou; cria conexões de PostgreSQL, MySQL, MariaDB, MongoDB (com banco de autenticação) e SQLite (só o arquivo), com a senha guardada no keychain do sistema; testa antes de salvar ou depois, mostrando as verificações e as capacidades do SGBD, ou o erro por código sem a senha; remove a conexão e a senha com confirmação.

@@ -3,7 +3,7 @@
 ```mermaid
 flowchart TD
   CLI[apps/cli - Rust] --> CORE[crates/core]
-  DESKTOP[apps/desktop - Angular/Tauri futuro] --> CORE
+  DESKTOP[apps/desktop - Angular/Tauri] --> CORE
   CLI --> OPS[crates/operations]
   DESKTOP --> OPS
   OPS --> CORE
@@ -32,7 +32,7 @@ flowchart TD
   grava o histórico e executa, com cancelamento (`Cancellation`) e, no backup, progresso
   (`ProgressSink`: etapas e bytes lidos do dump, ou copiados no SQLite). A CLI pede a senha, a confirmação e liga o Ctrl-C ao
   cancelamento. No restore, `run` confere de novo o destino (o MySQL e o MariaDB falham no `CREATE DATABASE` se o banco existir) e, no PostgreSQL e no SQLite, o nome confirmado antes de sobrescrever um banco com
-  dados ou um arquivo. Os erros levam um `ErrorCode` estável, que a CLI converte em exit code e o desktop vai traduzir.
+  dados ou um arquivo. Os erros levam um `ErrorCode` estável, que a CLI converte em exit code e o desktop traduz.
 - `crates/database-adapters/src/postgres/tools.rs` executa `pg_dump`/`pg_restore` em modo `native`
   ou `docker`, sempre com argumentos estruturados e a senha num `.pgpass` temporário. O banco vai
   em `--dbname dbname='<nome escapado>'`: um valor de `--dbname` com `=` seria lido pelo libpq como

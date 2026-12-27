@@ -1,0 +1,62 @@
+# Uso do desktop
+
+O app desktop faz pela interface o mesmo que a CLI `dbu`: salva conexões, faz backup, verifica,
+restaura e mostra o histórico. Ele usa o mesmo motor Rust e o mesmo histórico da CLI.
+
+## Instalar
+
+Na v0.4.0 há pacote só para Linux x86_64, em `.deb`, compilado e testado no Ubuntu 24.04. Ele deve
+funcionar em distribuições baseadas em Debian com glibc 2.39 ou mais nova. Não há pacote para Windows
+nem macOS, porque o app ainda não foi testado neles.
+
+```bash
+VERSION=v0.4.0
+BASE="https://github.com/aqu1no1/database-backup-utility/releases/download/$VERSION"
+curl -LO "$BASE/database-backup-desktop-linux-x86_64-$VERSION.deb"
+curl -LO "$BASE/SHA256SUMS.txt"
+sha256sum --ignore-missing -c SHA256SUMS.txt        # precisa mostrar OK
+sudo apt install "./database-backup-desktop-linux-x86_64-$VERSION.deb"
+```
+
+O app aparece no menu como **Database Backup Utility**. No terminal, o comando é
+`database-backup-desktop`. Para remover: `sudo apt remove database-backup-utility`. A remoção não apaga
+backups, conexões nem histórico.
+
+## Antes de começar
+
+- **Ferramentas do banco:** PostgreSQL, MySQL, MariaDB e MongoDB precisam das ferramentas oficiais
+  instaladas ou do Docker. Escolha qual usar em **Configurações → Executor das ferramentas**; o padrão é
+  o nativo. O SQLite não precisa de nada. Versões em [Uso da CLI](uso.md#requisitos-por-sgbd).
+- **Keychain:** a senha fica no keychain do sistema (Secret Service no Linux, como o GNOME Keyring ou o
+  KWallet). Sem ele, o app não salva conexões de servidor. Nesse caso, use a CLI com `--password-file`.
+
+## Fazer e restaurar um backup
+
+Teste primeiro com um banco descartável.
+
+1. **Conexões → Nova conexão:** escolha o SGBD, preencha os dados e use **Testar e salvar**. No SQLite,
+   basta o nome e o arquivo.
+2. **Ver backups → Novo backup:** escolha compressão zstd (exceto no PostgreSQL, que já comprime) e
+   criptografia age, se quiser. O arquivo vai para `<pasta de backups>/<conexão>/`.
+3. **Verificar:** confere checksum, estrutura e manifesto.
+4. **Restaurar…:** o padrão é um **banco separado**, que precisa ainda não existir.
+
+**Sobrescrever a origem** só existe no PostgreSQL e no SQLite, e pede o nome exato do banco ou do
+arquivo. A versão atual é mantida: `<banco>__previous_<data>` no PostgreSQL e
+`<arquivo>.previous-<data>` no SQLite. Apague essa cópia quando não precisar mais dela.
+
+> **Chave age:** sem o arquivo da chave privada, um backup criptografado não pode ser recuperado. Guarde
+> uma cópia fora da máquina. Ver [Compressão e criptografia](criptografia.md).
+
+## Aparência e idioma
+
+Em **Configurações** ficam o tema (escuro, padrão, ou claro), o idioma (`pt-BR` ou `en-US`, sem
+reiniciar), o executor das ferramentas e a pasta padrão de backups.
+
+## Limites atuais
+
+- Uma operação por vez. Fechar o app interrompe o que estiver em andamento.
+- Agendamentos é só uma prévia; nada é agendado.
+- Conexões SQLite criadas no app ainda não aparecem no `dbu connection list`.
+- O restore mostra as etapas, mas não uma porcentagem.
+- Sem atualização automática: instale o `.deb` da versão nova por cima.

@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | `.github/workflows/ci.yml` | PR e push na main | Rustfmt, Clippy, testes unitários, build, integração PostgreSQL e E2E de backup/restore; Angular quando disponível |
 | `.github/workflows/audit.yml` | Semanal + manual | Advisories RustSec (`cargo deny check advisories`) para pegar alertas novos sem PR |
-| `.github/workflows/release.yml` | **Apenas `workflow_dispatch`** | Validação, testes, build Linux, teste do pacote e, fora do ensaio, tag e GitHub Release |
+| `.github/workflows/release.yml` | **Apenas `workflow_dispatch`** | Validação, testes, build da CLI e do `.deb` do desktop, teste dos pacotes e, fora do ensaio, tag e GitHub Release |
 
 O job `Rust / PostgreSQL Integration` roda `cargo test --workspace --tests` com o cliente
 PostgreSQL 17 instalado e `DBU_REQUIRE_NATIVE=1`, então os cenários E2E rodam com os runners
