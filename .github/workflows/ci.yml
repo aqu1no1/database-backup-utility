@@ -10,12 +10,43 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Áreas alteradas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.areas.outputs.rust }}
+      angular: ${{ steps.areas.outputs.angular }}
+      tauri: ${{ steps.areas.outputs.tauri }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Testes dos scripts
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+      - name: Classificar arquivos alterados
+        id: areas
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -o pipefail
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+          else
+            : > "$RUNNER_TEMP/changed"
+          fi
+          python3 .github/scripts/ci_changes.py < "$RUNNER_TEMP/changed" | tee -a "$GITHUB_OUTPUT"
+
   rust-quality:
     name: Rust / Quality & Unit
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -24,6 +55,10 @@ jobs:
           persist-credentials: false
       - name: Toolchain do rust-toolchain.toml
         run: rustup toolchain install && rustc --version && cargo --version
+      - name: Cache do Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: quality
       - name: Formatação
         run: cargo fmt --all -- --check
       - name: Clippy
@@ -35,6 +70,8 @@ jobs:
 
   postgres-integration:
     name: Rust / PostgreSQL & CLI Integration
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -44,6 +81,10 @@ jobs:
           persist-credentials: false
       - name: Toolchain do rust-toolchain.toml
         run: rustup toolchain install && rustc --version && cargo --version
+      - name: Cache do Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: integration
       - name: Docker disponível
         run: docker info
       - name: Cliente PostgreSQL 17 (modo native)
@@ -71,6 +112,8 @@ jobs:
 
   mysql-integration:
     name: Rust / MySQL Integration (${{ matrix.mysql }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -84,6 +127,11 @@ jobs:
           persist-credentials: false
       - name: Toolchain do rust-toolchain.toml
         run: rustup toolchain install && rustc --version && cargo --version
+      - name: Cache do Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: integration
+          save-if: 'false'
       - name: Docker disponível
         run: docker info
       - name: Cliente MySQL 8.4 (modo native)
@@ -102,6 +150,8 @@ jobs:
 
   mariadb-integration:
     name: Rust / MariaDB Integration (${{ matrix.mariadb }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -115,6 +165,11 @@ jobs:
           persist-credentials: false
       - name: Toolchain do rust-toolchain.toml
         run: rustup toolchain install && rustc --version && cargo --version
+      - name: Cache do Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: integration
+          save-if: 'false'
       - name: Docker disponível
         run: docker info
       - name: Cliente MariaDB (modo native)
@@ -133,6 +188,8 @@ jobs:
 
   mongo-integration:
     name: Rust / MongoDB Integration (${{ matrix.mongo }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -146,6 +203,11 @@ jobs:
           persist-credentials: false
       - name: Toolchain do rust-toolchain.toml
         run: rustup toolchain install && rustc --version && cargo --version
+      - name: Cache do Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: integration
+          save-if: 'false'
       - name: Docker disponível
         run: docker info
       - name: MongoDB Database Tools (modo native)
@@ -179,6 +241,8 @@ jobs:
 
   angular:
     name: Angular / Lint, Test & Build
+    needs: changes
+    if: needs.changes.outputs.angular == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -222,6 +286,8 @@ jobs:
 
   tauri:
     name: Tauri / Build & Smoke
+    needs: changes
+    if: needs.changes.outputs.tauri == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -231,6 +297,10 @@ jobs:
           persist-credentials: false
       - name: Toolchain do rust-toolchain.toml
         run: rustup toolchain install && rustc --version && cargo --version
+      - name: Cache do Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: tauri
       - name: Dependências do sistema (WebKitGTK)
         run: |
           sudo apt-get update
@@ -259,3 +329,30 @@ jobs:
             echo "O app terminou antes do esperado (código $status)." >&2
             exit 1
           fi
+
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs:
+      - changes
+      - rust-quality
+      - postgres-integration
+      - mysql-integration
+      - mariadb-integration
+      - mongo-integration
+      - supply-chain
+      - angular
+      - tauri
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Conferir o resultado dos jobs
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e '
+            .changes.result == "success"
+            and ."supply-chain".result == "success"
+            and all(.[]; .result == "success" or .result == "skipped")
+          ' <<< "$RESULTS" > /dev/null

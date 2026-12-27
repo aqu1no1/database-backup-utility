@@ -24,6 +24,7 @@ O workflow manual rejeita releases sem seção publicada e sem mudanças reais. 
 - `dbu connection add <NOME> --save-password` guarda a senha do perfil no keychain do sistema (Secret Service no Linux, Keychain no macOS e Credential Manager no Windows). Backup, restore e test com o perfil leem a senha de lá, e `dbu connection remove` a apaga. Sem keychain disponível, o comando sai com código 2, sugere `--password-file` e não salva nada.
 
 ### Security
+- `url` atualizado para corrigir RUSTSEC-2026-0592.
 - `serde_json` atualizado para 1.0.157, que corrige RUSTSEC-2026-0649, RUSTSEC-2026-0650 e RUSTSEC-2026-0659.
 
 ## [0.3.0] - 2026-11-19
