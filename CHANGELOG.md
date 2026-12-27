@@ -27,6 +27,7 @@ O workflow manual rejeita releases sem seção publicada e sem mudanças reais. 
 ### Security
 - `url` atualizado para corrigir RUSTSEC-2026-0592.
 - `serde_json` atualizado para 1.0.157, que corrige RUSTSEC-2026-0649, RUSTSEC-2026-0650 e RUSTSEC-2026-0659.
+- Ferramentas de build do desktop atualizadas (Angular CLI 22.3.2, Vite 8.3.8 e dependências indiretas), corrigindo 15 alertas de segurança do npm.
 
 ## [0.3.0] - 2026-11-19
 
