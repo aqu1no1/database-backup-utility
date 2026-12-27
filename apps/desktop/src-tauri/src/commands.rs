@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use database_backup_history::History;
 use database_backup_operations::desktop::{
-    self, BridgeError, HISTORY_LIMIT, HistoryItem, Settings, backups, connections,
+    self, BridgeError, HISTORY_LIMIT, HistoryItem, Settings, backups, connections, restores,
 };
 use database_backup_operations::keychain::Keychain;
 use database_backup_operations::{Progress, ProgressSink};
@@ -107,6 +107,41 @@ pub async fn backup_verify(
     identity: Option<String>,
 ) -> Result<backups::Verification, BridgeError> {
     backups::verify(history_path()?, id, identity).await
+}
+
+#[tauri::command]
+pub async fn restore_check(
+    connection: String,
+    backup: String,
+    identity: Option<String>,
+) -> Result<backups::Verification, BridgeError> {
+    restores::check(history_path()?, connection, backup, identity).await
+}
+
+#[tauri::command]
+pub async fn restore_start(
+    request: restores::RestoreRequest,
+    on_event: Channel<restores::RestoreEvent>,
+    running: State<'_, backups::Running>,
+) -> Result<restores::RestoreResult, BridgeError> {
+    let guard = running.begin()?;
+    let sink: restores::RestoreSink = Arc::new(move |event| {
+        let _ = on_event.send(event);
+    });
+    let path = history_path()?;
+    restores::start(
+        path,
+        Keychain::system(),
+        request,
+        guard.cancellation(),
+        sink,
+    )
+    .await
+}
+
+#[tauri::command]
+pub fn restore_cancel(running: State<'_, backups::Running>) -> bool {
+    running.cancel()
 }
 
 #[tauri::command]

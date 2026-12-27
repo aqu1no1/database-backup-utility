@@ -183,6 +183,33 @@ export interface Verification {
   readonly createdAt: string | null;
 }
 
+export const RESTORE_STAGES = ['opening', 'preparing', 'restoring'] as const;
+export type RestoreStage = (typeof RESTORE_STAGES)[number];
+
+export type RestoreDestination =
+  | { readonly kind: 'separate'; readonly target: string }
+  | { readonly kind: 'overwrite'; readonly confirmation: string };
+
+export interface RestoreRequest {
+  readonly connection: string;
+  readonly backup: string;
+  readonly identity: string | null;
+  readonly destination: RestoreDestination;
+}
+
+export interface RestoreResult {
+  readonly id: string;
+  readonly target: string;
+  readonly previous: string | null;
+  readonly objects: number;
+  readonly toolVersion: string | null;
+  readonly durationMs: number;
+}
+
+export type RestoreUpdate =
+  | { readonly kind: 'stage'; readonly stage: RestoreStage }
+  | { readonly kind: 'done'; readonly result: RestoreResult };
+
 export interface EngineCapabilities {
   readonly engine: DatabaseEngine;
   readonly capabilities: readonly Capability[];

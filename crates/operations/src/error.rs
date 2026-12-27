@@ -81,6 +81,7 @@ impl ErrorCode {
 pub struct OperationError {
     code: ErrorCode,
     message: String,
+    reason: Option<&'static str>,
 }
 
 impl OperationError {
@@ -89,7 +90,19 @@ impl OperationError {
         Self {
             code,
             message: message.into(),
+            reason: None,
         }
+    }
+
+    #[must_use]
+    pub(crate) fn with_reason(mut self, reason: &'static str) -> Self {
+        self.reason = Some(reason);
+        self
+    }
+
+    #[must_use]
+    pub fn reason(&self) -> Option<&'static str> {
+        self.reason
     }
 
     #[must_use]

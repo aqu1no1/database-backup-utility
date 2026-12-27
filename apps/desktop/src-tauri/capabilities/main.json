@@ -1,6 +1,6 @@
 {
   "identifier": "main",
-  "description": "Janela principal: abrir e salvar arquivos pelo diálogo do sistema, ler o histórico e as configurações, gerenciar as conexões e fazer, cancelar e verificar backups.",
+  "description": "Janela principal: abrir e salvar arquivos pelo diálogo do sistema, ler o histórico e as configurações, gerenciar as conexões e fazer, cancelar e verificar backups e restaurá-los.",
   "windows": ["main"],
   "permissions": [
     "dialog:allow-open",
@@ -15,6 +15,9 @@
     "allow-backup-start",
     "allow-backup-cancel",
     "allow-backup-verify",
+    "allow-restore-check",
+    "allow-restore-start",
+    "allow-restore-cancel",
     "allow-keys-generate",
     "allow-keys-public",
     "allow-settings-get",

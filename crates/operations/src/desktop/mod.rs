@@ -1,5 +1,6 @@
 pub mod backups;
 pub mod connections;
+pub mod restores;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -63,7 +64,11 @@ impl From<HistoryError> for BridgeError {
 
 impl From<&OperationError> for BridgeError {
     fn from(error: &OperationError) -> Self {
-        Self::new(error.code())
+        let bridged = Self::new(error.code());
+        match error.reason() {
+            Some(reason) => bridged.with_param("reason", reason),
+            None => bridged,
+        }
     }
 }
 

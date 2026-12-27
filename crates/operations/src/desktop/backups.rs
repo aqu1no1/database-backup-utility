@@ -217,7 +217,7 @@ pub async fn verify(
     {
         return Err(BridgeError::invalid("identity"));
     }
-    on_blocking_runtime(move || verify_backup(history_path, id, identity)).await
+    on_blocking_runtime(move || verify_backup(history_path, id, identity, None)).await
 }
 
 pub async fn generate_key(path: String) -> Result<String, BridgeError> {
@@ -240,7 +240,7 @@ pub async fn public_keys(path: String) -> Result<Vec<String>, BridgeError> {
     .await
 }
 
-async fn on_blocking_runtime<T, F, Fut>(task: F) -> Result<T, BridgeError>
+pub(super) async fn on_blocking_runtime<T, F, Fut>(task: F) -> Result<T, BridgeError>
 where
     T: Send + 'static,
     F: FnOnce() -> Fut + Send + 'static,
@@ -409,10 +409,11 @@ async fn run(
     Ok(backup_result(id, &artifact))
 }
 
-async fn verify_backup(
+pub(super) async fn verify_backup(
     history_path: PathBuf,
     id: String,
     identity: Option<String>,
+    expected: Option<DatabaseEngine>,
 ) -> Result<Verification, BridgeError> {
     let history = History::open(&history_path)?;
     let Some(record) = history.get_artifacts(&id)?.into_iter().next() else {
@@ -432,6 +433,9 @@ async fn verify_backup(
         .await
         .map_err(bridge)?
         .unwrap_or(DatabaseEngine::Postgres);
+    if expected.is_some_and(|expected| expected != engine) {
+        return Err(BridgeError::new(ErrorCode::EngineMismatch));
+    }
     let verified = verify_checksum(readable, &file, &history, false, engine)
         .await
         .map_err(bridge)?;
@@ -455,7 +459,10 @@ async fn verify_backup(
     })
 }
 
-fn connection_backups(history_path: &Path, name: &str) -> Result<Vec<BackupSummary>, BridgeError> {
+pub(super) fn connection_backups(
+    history_path: &Path,
+    name: &str,
+) -> Result<Vec<BackupSummary>, BridgeError> {
     let history = History::open(history_path)?;
     if let Some(file) = history.get_sqlite_profile(name)? {
         let summaries = history.list_backups(HISTORY_LIMIT, Some(&file.path))?;
@@ -494,7 +501,7 @@ fn backup_result(id: String, artifact: &StoredArtifact) -> BackupResult {
     }
 }
 
-fn is_absolute_path(path: &str) -> bool {
+pub(super) fn is_absolute_path(path: &str) -> bool {
     !path.is_empty()
         && path.len() <= MAX_PATH_BYTES
         && !path.contains('\0')
@@ -508,7 +515,7 @@ fn key_file_error(error: &StorageError) -> BridgeError {
     BridgeError::internal()
 }
 
-fn bridge(error: OperationError) -> BridgeError {
+pub(super) fn bridge(error: OperationError) -> BridgeError {
     BridgeError::from(&error)
 }
 

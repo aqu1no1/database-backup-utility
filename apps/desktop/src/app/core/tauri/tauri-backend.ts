@@ -11,6 +11,8 @@ import {
   EngineCapabilities,
   HistoryItem,
   NewConnection,
+  RestoreRequest,
+  RestoreUpdate,
   Settings,
   Verification,
 } from '../backend/backend.models';
@@ -25,6 +27,8 @@ import {
   parseConnections,
   parseHistory,
   parseNothing,
+  parseRestoreEvent,
+  parseRestoreResult,
   parseFlag,
   parseSettings,
   parseText,
@@ -89,27 +93,10 @@ export class TauriBackend implements Backend {
   }
 
   startBackup(request: BackupRequest): Observable<BackupUpdate> {
-    return new Observable<BackupUpdate>((subscriber) => {
-      const onEvent = this.channel();
-      onEvent.onmessage = (message) => {
-        try {
-          subscriber.next(parseBackupEvent(message));
-        } catch (error: unknown) {
-          subscriber.error(toAppError(error));
-        }
-      };
-      this.invoke('backup_start', { request, onEvent }).then(
-        (value) => {
-          try {
-            subscriber.next({ kind: 'done', result: parseBackupResult(value) });
-            subscriber.complete();
-          } catch (error: unknown) {
-            subscriber.error(toAppError(error));
-          }
-        },
-        (error: unknown) => subscriber.error(toAppError(error)),
-      );
-    });
+    return this.stream('backup_start', request, parseBackupEvent, (value) => ({
+      kind: 'done',
+      result: parseBackupResult(value),
+    }));
   }
 
   cancelBackup(): Observable<boolean> {
@@ -118,6 +105,25 @@ export class TauriBackend implements Backend {
 
   verifyBackup(id: string, identity: string | null): Observable<Verification> {
     return this.call('backup_verify', parseVerification, { id, identity });
+  }
+
+  checkRestore(
+    connection: string,
+    backup: string,
+    identity: string | null,
+  ): Observable<Verification> {
+    return this.call('restore_check', parseVerification, { connection, backup, identity });
+  }
+
+  startRestore(request: RestoreRequest): Observable<RestoreUpdate> {
+    return this.stream('restore_start', request, parseRestoreEvent, (value) => ({
+      kind: 'done',
+      result: parseRestoreResult(value),
+    }));
+  }
+
+  cancelRestore(): Observable<boolean> {
+    return this.call('restore_cancel', parseFlag);
   }
 
   generateKey(path: string): Observable<string> {
@@ -138,6 +144,35 @@ export class TauriBackend implements Backend {
 
   saveSettings(settings: Settings): Observable<Settings> {
     return this.call('settings_set', parseSettings, { settings });
+  }
+
+  private stream<T>(
+    command: string,
+    request: unknown,
+    parseEvent: (value: unknown) => T,
+    parseResult: (value: unknown) => T,
+  ): Observable<T> {
+    return new Observable<T>((subscriber) => {
+      const onEvent = this.channel();
+      onEvent.onmessage = (message) => {
+        try {
+          subscriber.next(parseEvent(message));
+        } catch (error: unknown) {
+          subscriber.error(toAppError(error));
+        }
+      };
+      this.invoke(command, { request, onEvent }).then(
+        (value) => {
+          try {
+            subscriber.next(parseResult(value));
+            subscriber.complete();
+          } catch (error: unknown) {
+            subscriber.error(toAppError(error));
+          }
+        },
+        (error: unknown) => subscriber.error(toAppError(error)),
+      );
+    });
   }
 
   private call<T>(

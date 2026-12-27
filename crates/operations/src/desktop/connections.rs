@@ -40,7 +40,7 @@ impl Tls {
         }
     }
 
-    fn parse(value: &str) -> Result<Self, BridgeError> {
+    pub(super) fn parse(value: &str) -> Result<Self, BridgeError> {
         match value {
             "auto" => Ok(Self::Auto),
             "disable" => Ok(Self::Disable),
@@ -49,7 +49,7 @@ impl Tls {
         }
     }
 
-    const fn mode(self) -> TlsMode {
+    pub(super) const fn mode(self) -> TlsMode {
         match self {
             Self::Auto => TlsMode::Auto,
             Self::Disable => TlsMode::Disable,

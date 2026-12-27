@@ -458,7 +458,8 @@ pub async fn prepare_restore(
                     "o banco {} já existe ({tables} tabela(s)); no {flavor} o restore só cria bancos novos, escolha outro --target-database",
                     target.database()
                 ),
-            ));
+            )
+            .with_reason("exists"));
         }
         Err(error) => {
             return Err(OperationError::new(
@@ -480,6 +481,11 @@ pub async fn prepare_restore(
 }
 
 impl PreparedRestore {
+    #[must_use]
+    pub fn tool_version(&self) -> String {
+        self.tools.version().to_string()
+    }
+
     pub async fn run(self, cancellation: &Cancellation) -> Result<RestoreOutcome, OperationError> {
         let Self {
             request,
@@ -517,13 +523,18 @@ impl PreparedRestore {
                 AdminError::DefinerRefused { .. } => ErrorCode::InvalidInput,
                 _ => ErrorCode::RestoreFailed,
             };
-            return Err(OperationError::new(
+            let refused = OperationError::new(
                 code,
                 format!(
                     "{}; nenhum dado foi restaurado e {cleanup}",
                     describe(&error)
                 ),
-            ));
+            );
+            return Err(if code == ErrorCode::InvalidInput {
+                refused.with_reason("definer")
+            } else {
+                refused
+            });
         }
 
         let file_location = request.source.display().to_string();
