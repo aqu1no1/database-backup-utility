@@ -7,8 +7,8 @@ Não há push de tag como gatilho e merges na `main` não publicam automaticamen
 ## Preparar a release (via Pull Request)
 
 1. Concluir e validar os requisitos da milestone no Linear.
-2. Atualizar `[workspace.package].version` em `Cargo.toml` e os manifests que
-   herdam essa versão.
+2. Atualizar `[workspace.package].version` em `Cargo.toml` e `version` em `apps/desktop/package.json`.
+   O release falha se uma delas for diferente da versão pedida.
 3. Garantir que `Cargo.lock` esteja versionado (`cargo generate-lockfile`, se necessário).
 4. Transferir entradas implementadas e verificadas de `[Unreleased]` para uma seção como:
 
@@ -53,14 +53,17 @@ ensaiar o PR de release antes do merge. Os artefatos ficam 7 dias na página da 
 2. Selecione `main`, informe, por exemplo, `v0.1.0` e **desmarque `dry_run`**.
 3. `Validar` confere a versão do workspace, a seção do changelog, a ausência de tag e release e se a
    CI deste commit na `main` está verde.
-4. `Compilar e testar o pacote` roda formatação, Clippy, testes unitários, integração e o build da CLI.
-   Depois extrai o tarball e faz backup, verify e restore de um SQLite com o binário empacotado.
-5. `Publicar`, o único job com permissão de escrita, confere os checksums, cria a **tag anotada na SHA
-   validada** e publica o GitHub Release com as notas, o tarball Linux x86_64 e o SHA256SUMS.
+4. `CLI / Compilar e testar o pacote` roda formatação, Clippy, testes unitários, integração e o build da
+   CLI. Depois extrai o tarball e faz backup, verify e restore de um SQLite com o binário empacotado.
+5. `Desktop / Compilar e testar o .deb` roda lint, testes e build do Angular, gera o `.deb`, instala o
+   pacote, abre o app e desinstala.
+6. `Reunir artefatos e checksums` junta os dois pacotes e gera o `SHA256SUMS.txt`.
+7. `Publicar`, o único job com permissão de escrita, confere os checksums, cria a **tag anotada na SHA
+   validada** e publica o GitHub Release com as notas, o tarball, o `.deb` e o SHA256SUMS.
 
 ## Depois de publicar
 
-1. Baixar o tarball e o `SHA256SUMS.txt` do Release e rodar `sha256sum -c SHA256SUMS.txt`.
+1. Baixar o tarball, o `.deb` e o `SHA256SUMS.txt` do Release e rodar `sha256sum -c SHA256SUMS.txt`.
 2. Extrair e conferir `dbu --version` e o link `database-backup -> dbu`.
 3. Mover o card de release para Done no Linear e fechar o milestone.
 
@@ -73,5 +76,4 @@ ensaiar o PR de release antes do merge. Os artefatos ficam 7 dias na página da 
   nem reescreva tags. Investigue e faça recuperação manual controlada.
 - Se regras de branch/tag impedirem criação de tags pelo GitHub Actions, configure
   explicitamente a permissão exigida no repositório.
-- Futuramente o pipeline será ampliado para os instaladores Tauri/Angular, Windows e macOS,
-  somente depois que esses artefatos existirem e forem testados.
+- Pacotes para Windows e macOS só entram depois que o app for testado nesses sistemas.

@@ -3,8 +3,8 @@
 
   # Database Backup Utility
 
-  CLI em Rust para backup, verificação e restauração de PostgreSQL, MySQL, MariaDB, MongoDB e SQLite, com um
-  app desktop Tauri + Angular planejado sobre as mesmas crates.
+  CLI em Rust e app desktop Tauri + Angular para backup, verificação e restauração de PostgreSQL, MySQL,
+  MariaDB, MongoDB e SQLite.
 </div>
 
 ## Sobre
@@ -12,27 +12,29 @@
 A CLI `dbu` gera backups completos com as ferramentas oficiais de cada banco (instaladas
 ou via Docker) ou, no SQLite, com a Online Backup API. Cada arquivo é gravado de forma atômica, com
 SHA-256 e um manifesto versionado ao lado, e o restore sempre confere o backup antes de tocar no
-destino. O futuro app desktop vai usar as mesmas crates Rust, sem regra de backup no frontend.
+destino. O app desktop usa as mesmas crates Rust e o mesmo histórico, sem regra de backup no frontend.
 
 **Tecnologias:** CLI `Rust / Clap / Tokio` · Bancos `PostgreSQL / MySQL / MariaDB / MongoDB / SQLite` ·
-Histórico `SQLite` · Desktop (planejado) `Tauri / Angular / Tailwind v4` · Workspace `Cargo`
+Histórico `SQLite` · Desktop `Tauri / Angular / Tailwind v4` · Workspace `Cargo`
 
-> **Estado atual (v0.3.0):** backup, verificação e restore de PostgreSQL, MySQL, MariaDB, MongoDB e
-> SQLite pelo binário `dbu`, com perfis de conexão, modo guiado, compressão zstd e criptografia age
-> opcionais. **Ainda não existem:** desktop, sobrescrita no restore MySQL, MariaDB e MongoDB, backup
-> MongoDB do servidor inteiro com `--oplog`, agendamento e nuvem (ver
-> [`docs/RELEASES.md`](docs/RELEASES.md)).
+> **Estado atual (v0.4.0):** backup, verificação e restore de PostgreSQL, MySQL, MariaDB, MongoDB e
+> SQLite pelo binário `dbu` ou pelo app desktop (pacote `.deb` para Linux), com perfis de conexão, senha
+> no keychain, compressão zstd e criptografia age opcionais. **Ainda não existem:** sobrescrita no
+> restore MySQL, MariaDB e MongoDB, backup MongoDB do servidor inteiro com `--oplog`, agendamento e
+> nuvem (ver [`docs/RELEASES.md`](docs/RELEASES.md)).
 
 ## Arquitetura
 
 ```mermaid
 flowchart LR
     Usuario["Usuário"] --> CLI["CLI<br/>apps/cli"]
-    Usuario -.-> Desktop["Desktop Tauri + Angular<br/>(planejado)"]
+    Usuario --> Desktop["Desktop Tauri + Angular<br/>apps/desktop"]
     CLI --> Core["core<br/>regras, capacidades, segredos"]
     CLI --> Adapters["database-adapters"]
-    Desktop -.-> Core
-    Desktop -.-> Adapters
+    Desktop --> Core
+    Desktop --> Adapters
+    Desktop --> Storage
+    Desktop --> History
     Adapters --> DBs[("PostgreSQL · MySQL<br/>MongoDB · SQLite")]
     CLI --> Storage["storage"]
     Storage --> Files[("Backups + .meta.json")]
@@ -47,7 +49,7 @@ flowchart LR
 | `crates/database-adapters` | Conexão, `pg_dump`/`mysqldump`/`mariadb-dump`/`mongodump` e restores, Backup API do SQLite | [Arquitetura](docs/arquitetura.md) |
 | `crates/storage` | Arquivo `.partial`, SHA-256, `rename` atômico e manifesto | [Manifesto](docs/manifesto.md) |
 | `crates/history` | Histórico interno de backups e restores com migrations | [Modelo de dados](docs/diagramas/modelo-de-dados.md) |
-| `apps/desktop` | App Tauri + Angular (v0.4.0): esqueleto Angular criado, Tauri planejado | [Desktop](docs/desktop.md) |
+| `apps/desktop` | App Tauri + Angular: conexões, backups, restauração, histórico e configurações | [Desktop](docs/desktop.md) |
 
 ## Demonstração
 
@@ -90,19 +92,22 @@ e o tarball também traz `database-backup` como atalho para `dbu`.
 
 ## Como executar
 
-Binário para Linux x86_64 nos [GitHub Releases](https://github.com/aqu1no1/database-backup-utility/releases):
+CLI e desktop para Linux x86_64 nos [GitHub Releases](https://github.com/aqu1no1/database-backup-utility/releases):
 
 ```bash
-VERSION=v0.3.0
+VERSION=v0.4.0
 curl -LO "https://github.com/aqu1no1/database-backup-utility/releases/download/$VERSION/database-backup-linux-x86_64-$VERSION.tar.gz"
 curl -LO "https://github.com/aqu1no1/database-backup-utility/releases/download/$VERSION/SHA256SUMS.txt"
-sha256sum -c SHA256SUMS.txt                         # precisa mostrar OK
+sha256sum --ignore-missing -c SHA256SUMS.txt        # precisa mostrar OK
 tar -xzf "database-backup-linux-x86_64-$VERSION.tar.gz"
 install -m 755 dbu ~/.local/bin/                    # ou outro diretório do PATH
 # até a v0.1.1 o binário se chamava database-backup; o tarball traz esse nome como link para dbu
 # o tarball também traz LICENSE-MIT, LICENSE-APACHE e THIRD-PARTY-LICENSES.md
 dbu --version
 ```
+
+O app desktop vem em um `.deb` na mesma página. Instalação e passo a passo em
+[Uso do desktop](docs/uso-desktop.md).
 
 Cada SGBD com servidor precisa das ferramentas oficiais **ou** de Docker:
 
@@ -127,6 +132,8 @@ docker compose --env-file .env -f infra/docker/compose.yml up -d postgres
 | Página | O que tem |
 | --- | --- |
 | [Uso da CLI](docs/uso.md) | Roteiro por SGBD, requisitos, backup, verificação, restore e exit codes |
+| [Uso do desktop](docs/uso-desktop.md) | Instalar o `.deb`, fazer e restaurar um backup, keychain e limites |
+| [Desktop](docs/desktop.md) | Estrutura do Angular, Tauri, bridge e design system |
 | [Capacidades](docs/capacidades.md) | O que cada SGBD suporta, formatos, consistência e como adicionar um SGBD |
 | [Comandos](docs/comandos.md) | Rodar, testar e validar antes do PR |
 | [Projeto](PROJECT.md) | Decisões, requisitos e roadmap completo |

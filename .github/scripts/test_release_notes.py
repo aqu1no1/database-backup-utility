@@ -19,6 +19,9 @@ class ReleaseNotesTests(unittest.TestCase):
             dest.mkdir(parents=True)
             (dest / 'Cargo.toml').write_text('[package]\nversion = { workspace = true }\n')
 
+        (self.root / 'apps/desktop').mkdir(parents=True)
+        (self.root / 'apps/desktop/package.json').write_text('{"version": "0.1.0"}')
+
     def tearDown(self):
         self.temp.cleanup()
 
@@ -27,6 +30,14 @@ class ReleaseNotesTests(unittest.TestCase):
             '## [Unreleased]\n\n## [0.1.0] - 2026-10-20\n\n### Added\n- CLI inicial.\n'
         )
         self.assertIn('CLI inicial.', extract('v0.1.0', self.root))
+
+    def test_rejects_desktop_with_divergent_version(self):
+        (self.root / 'CHANGELOG.md').write_text(
+            '## [0.1.0] - 2026-10-20\n### Added\n- Base.\n'
+        )
+        (self.root / 'apps/desktop/package.json').write_text('{"version": "0.0.9"}')
+        with self.assertRaisesRegex(ValueError, 'package.json'):
+            extract('v0.1.0', self.root)
 
     def test_rejects_unreleased_only(self):
         (self.root / 'CHANGELOG.md').write_text('## [Unreleased]\n### Added\n- Nada.\n')

@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Versão, Cargo e CHANGELOG
+      - name: Versão do Cargo, do desktop e do CHANGELOG
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
@@ -78,10 +78,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  build:
-    name: Compilar e testar o pacote
+  build-cli:
+    name: CLI / Compilar e testar o pacote
     needs: validate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - name: Checkout
@@ -90,6 +90,13 @@ jobs:
           persist-credentials: false
       - name: Toolchain do rust-toolchain.toml
         run: rustup toolchain install && rustc --version && cargo --version
+      - name: Cliente PostgreSQL 17 (modo native)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
       - name: Rustfmt
         run: cargo fmt --all -- --check
       - name: Clippy
@@ -100,20 +107,14 @@ jobs:
         run: cargo test --workspace --exclude database-backup-desktop --tests --locked
       - name: Build release Linux x86_64
         run: cargo build --locked --release -p database-backup-cli --bin dbu
-      - name: Avisos de licença de terceiros (cargo-about)
-        env:
-          ABOUT_VERSION: '0.9.2'
-          ABOUT_SHA256: 9099a59e820c38a68b9d65f300662a567d56562f9a10f6aa4c7e86c17c2566af
+      - name: Instalar o cargo-about
+        run: .github/scripts/install_cargo_about.sh
+      - name: Avisos de licença de terceiros
         run: |
-          name="cargo-about-$ABOUT_VERSION-x86_64-unknown-linux-musl"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/about.tar.gz" \
-            "https://github.com/EmbarkStudios/cargo-about/releases/download/$ABOUT_VERSION/$name.tar.gz"
-          echo "$ABOUT_SHA256  $RUNNER_TEMP/about.tar.gz" | sha256sum -c -
-          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/about.tar.gz"
-          "$RUNNER_TEMP/$name/cargo-about" about generate --locked \
+          cargo about generate --locked \
             --manifest-path apps/cli/Cargo.toml --config about.toml about.hbs > THIRD-PARTY-LICENSES.md
           test -s THIRD-PARTY-LICENSES.md
-      - name: Empacotar e gerar checksums
+      - name: Empacotar
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
@@ -121,13 +122,104 @@ jobs:
           cp target/release/dbu LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.md README.md package/
           ln -s dbu package/database-backup
           tar -C package -czf "dist/database-backup-linux-x86_64-${RELEASE_VERSION}.tar.gz" .
-          (cd dist && sha256sum ./*.tar.gz > SHA256SUMS.txt)
       - name: Testar o pacote
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
           .github/scripts/smoke_package.sh \
             "dist/database-backup-linux-x86_64-${RELEASE_VERSION}.tar.gz" "$RELEASE_VERSION"
+      - name: Guardar o tarball
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-cli
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  build-desktop:
+    name: Desktop / Compilar e testar o .deb
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain do rust-toolchain.toml
+        run: rustup toolchain install && rustc --version && cargo --version
+      - name: Dependências do sistema (WebKitGTK)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev xvfb dbus-x11
+      - name: Configurar PNPM
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          version: 10
+      - name: Configurar Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Dependências
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm --dir apps/desktop run lint
+      - name: Testes Angular
+        run: pnpm --dir apps/desktop run test:ci
+      - name: Build Angular
+        run: pnpm --dir apps/desktop run build
+      - name: Instalar o cargo-about
+        run: .github/scripts/install_cargo_about.sh
+      - name: Avisos de licença de terceiros
+        run: |
+          mkdir -p target/licenses
+          cargo about generate --locked --manifest-path apps/desktop/src-tauri/Cargo.toml \
+            --config about.toml about.hbs > target/licenses/THIRD-PARTY-LICENSES.md
+          cat apps/desktop/dist/desktop/3rdpartylicenses.txt \
+            apps/desktop/node_modules/@fontsource/ibm-plex-sans/LICENSE \
+            apps/desktop/node_modules/@fontsource/jetbrains-mono/LICENSE \
+            > target/licenses/THIRD-PARTY-LICENSES-WEB.txt
+          test -s target/licenses/THIRD-PARTY-LICENSES.md
+      - name: Gerar o .deb
+        run: pnpm --dir apps/desktop tauri build --config src-tauri/tauri.release.conf.json -- --locked
+      - name: Renomear o pacote
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          mkdir -p dist
+          cp target/release/bundle/deb/*.deb "dist/database-backup-desktop-linux-x86_64-${RELEASE_VERSION}.deb"
+      - name: Testar o pacote instalado
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          .github/scripts/smoke_deb.sh \
+            "dist/database-backup-desktop-linux-x86_64-${RELEASE_VERSION}.deb" "$RELEASE_VERSION"
+      - name: Guardar o .deb
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-desktop
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  assemble:
+    name: Reunir artefatos e checksums
+    needs: [build-cli, build-desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Baixar os pacotes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: dist
+      - name: Gerar checksums
+        run: |
+          cd dist
+          test "$(find . -type f | wc -l)" -eq 2
+          sha256sum ./*.tar.gz ./*.deb > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       - name: Guardar os artefatos
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -138,7 +230,7 @@ jobs:
 
   publish:
     name: Publicar
-    needs: [validate, build]
+    needs: [validate, assemble]
     if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

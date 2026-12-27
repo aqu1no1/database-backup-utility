@@ -1318,7 +1318,7 @@ dependencies = [
 
 [[package]]
 name = "database-backup-adapters"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "database-backup-core",
  "mongodb",
@@ -1337,7 +1337,7 @@ dependencies = [
 
 [[package]]
 name = "database-backup-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "clap",
  "database-backup-adapters",
@@ -1365,7 +1365,7 @@ dependencies = [
 
 [[package]]
 name = "database-backup-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "tempfile",
  "thiserror 2.0.21",
@@ -1373,7 +1373,7 @@ dependencies = [
 
 [[package]]
 name = "database-backup-desktop"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "database-backup-history",
  "database-backup-operations",
@@ -1384,7 +1384,7 @@ dependencies = [
 
 [[package]]
 name = "database-backup-history"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "directories",
  "rusqlite",
@@ -1397,7 +1397,7 @@ dependencies = [
 
 [[package]]
 name = "database-backup-operations"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "apple-native-keyring-store",
  "database-backup-adapters",
@@ -1419,7 +1419,7 @@ dependencies = [
 
 [[package]]
 name = "database-backup-storage"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "age",
  "serde",

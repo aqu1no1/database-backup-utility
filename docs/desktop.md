@@ -103,8 +103,8 @@ Os pipes `fileSize`, `duration` e `dateTime` formatam pelo idioma do `LanguageSe
 
 ## Tauri
 
-`src-tauri/` (Tauri 2, crate `database-backup-desktop`) abre o build do Angular numa janela. Nenhum
-instalador é gerado.
+`src-tauri/` (Tauri 2, crate `database-backup-desktop`) abre o build do Angular numa janela.
+O instalador só é gerado pelo workflow Release (ver [Pacote](#pacote)).
 
 - **Capabilities** (`capabilities/main.json`): `dialog:allow-open`, `dialog:allow-save` e os comandos
   do app (`allow-history-list`, `allow-connections-list`, `allow-connections-add`,
@@ -124,6 +124,17 @@ instalador é gerado.
 - **Linux:** compilar exige `libwebkit2gtk-4.1-dev` e `libgtk-3-dev`. Por isso os comandos Cargo do
   workspace usam `--exclude database-backup-desktop`, e a CI compila o app no job `Tauri / Build & Smoke`.
   Esse job confirma que o processo continua aberto por 20 s; não confere o conteúdo da tela.
+
+### Pacote
+
+O workflow Release gera um `.deb` com `src-tauri/tauri.release.conf.json`, que só é usado ali; o
+`tauri.conf.json` mantém `bundle.active` desligado. O pacote é compilado no Ubuntu 24.04, para aceitar uma
+glibc mais antiga que a da imagem padrão da CI, e leva as licenças de terceiros do Rust, do JavaScript e
+das fontes. O `smoke_deb.sh` instala o pacote, abre o app, confere que a tela inicial leu o histórico e
+desinstala.
+
+Não há AppImage: para gerá-lo, o empacotador do Tauri baixa o `linuxdeploy-plugin-appimage` da tag móvel
+`continuous`, sem conferir checksum, o que não atende à política de dependências fixadas do projeto.
 
 ## Bridge Angular ↔ Rust (DB-24)
 

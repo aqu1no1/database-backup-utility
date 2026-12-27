@@ -14,10 +14,10 @@
 | Histórico | SQLite (rusqlite, bundled) + rusqlite_migration | Implementado: conexões, backups, artefatos e restores (4 migrations) |
 | Desenvolvimento | Docker Compose com PostgreSQL 17 | Arquivo criado |
 | Integração / E2E | Testcontainers para Rust (PostgreSQL 17, MySQL 8.4 e MongoDB 7.0 efêmeros) | Integração dos adaptadores e E2E da CLI com runners Docker e nativo |
-| Desktop | Tauri | Planejado, v0.4.0 |
-| Frontend | Angular 22 standalone, TypeScript estrito, PNPM | Esqueleto em `apps/desktop` ([desktop.md](desktop.md)) |
-| Estilos | Tailwind CSS v4 | Escolhido, ainda não configurado |
-| i18n | Transloco, `pt-BR` / `en-US` | Escolhido, ainda não configurado |
+| Desktop | Tauri 2 | Implementado (v0.4.0); pacote `.deb` para Linux x86_64 |
+| Frontend | Angular 22 standalone, TypeScript estrito, PNPM | Implementado em `apps/desktop` ([desktop.md](desktop.md)) |
+| Estilos | Tailwind CSS v4 | Implementado |
+| i18n | Transloco, `pt-BR` / `en-US` | Implementado |
 | Frontend testing | Vitest + Angular TestBed | Configurado (`test:ci`) |
 | Storage local | Arquivo `.partial` + SHA-256 (sha2) + rename atômico, manifesto JSON versionado (serde) | Implementado |
 | Cloud storage | S3 compatível, outros provedores | Futuro |

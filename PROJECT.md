@@ -2,7 +2,7 @@
 
 > Documento central de visão, decisões, escopo, arquitetura e planejamento.
 >
-> **Status:** v0.1.x (CLI PostgreSQL) e v0.2.0 (MySQL, MongoDB, SQLite e binário `dbu`) publicadas; v0.3.0 (CLI amigável, MariaDB, compressão e criptografia) implementada, testada e em release. As versões seguintes (desktop, agendamento e nuvem) continuam **planejadas, não implementadas**. Na dúvida, o código e os testes são a fonte de verdade.
+> **Status:** v0.1.x (CLI PostgreSQL), v0.2.0 (MySQL, MongoDB, SQLite e binário `dbu`) e v0.3.0 (CLI amigável, MariaDB, compressão e criptografia) publicadas; v0.4.0 (desktop) implementada e em release. As versões seguintes (agendamento e nuvem) continuam **planejadas, não implementadas**. Na dúvida, o código e os testes são a fonte de verdade.
 >
 > **Repositório:** `database-backup-utility`  
 > **Desafio de origem:** [roadmap.sh — Database Backup Utility](https://roadmap.sh/projects/database-backup-utility)  
@@ -591,7 +591,7 @@ Para o desktop Angular, após a criação da aplicação, usar os scripts **efet
 
 ## 14. Roadmap e releases planejadas
 
-> A v0.1.0, a v0.2.0 e a v0.3.0 estão implementadas (milestones "v0.1.0 — PostgreSQL CLI", "v0.2.0 — Multi-Database" e "v0.3.0 — CLI amigável" no Linear). As demais versões são **propostas de escopo futuro** e não indicam releases publicadas. A v1.0.0 e a v2.0.0 ainda não têm milestone nem cards no Linear.
+> As versões v0.1.0 a v0.4.0 estão implementadas (milestones "v0.1.0 — PostgreSQL CLI", "v0.2.0 — Multi-Database", "v0.3.0 — CLI amigável" e "v0.4.0 — Angular + Tauri" no Linear). As demais versões são **propostas de escopo futuro** e não indicam releases publicadas. A v1.0.0 e a v2.0.0 ainda não têm milestone nem cards no Linear.
 
 ### v0.1.0 — Core Rust + PostgreSQL CLI
 
@@ -622,14 +622,14 @@ Para o desktop Angular, após a criação da aplicação, usar os scripts **efet
 
 ### v0.4.0 — Desktop Tauri + Angular
 
-- [ ] Inicializar Angular standalone, TypeScript strict, PNPM e Tauri.
-- [ ] Configurar Tailwind CSS v4, tokens semânticos, dark mode padrão e suporte a tema claro.
-- [ ] Configurar Transloco, `pt-BR` e `en-US`, troca dinâmica, fallback e persistência da preferência.
-- [ ] Adotar arquitetura `core/`, `shared/`, `features/`, `layout/` e `public/i18n/`.
-- [ ] Implementar telas de conexões, backup, restore, histórico e configurações.
-- [ ] Integrar comandos Tauri ao motor Rust da CLI, sem duplicar regras.
-- [ ] Aplicar validações, acessibilidade e confirmação em operações destrutivas.
-- [ ] Criar testes Vitest/Angular TestBed de componentes, estados e idiomas; verificar integração da ponte Tauri.
+- [x] Inicializar Angular standalone, TypeScript strict, PNPM e Tauri.
+- [x] Configurar Tailwind CSS v4, tokens semânticos, dark mode padrão e suporte a tema claro.
+- [x] Configurar Transloco, `pt-BR` e `en-US`, troca dinâmica, fallback e persistência da preferência.
+- [x] Adotar arquitetura `core/`, `shared/`, `features/`, `layout/` e `public/i18n/`.
+- [x] Implementar telas de conexões, backup, restore, histórico e configurações.
+- [x] Integrar comandos Tauri ao motor Rust da CLI, sem duplicar regras.
+- [x] Aplicar validações, acessibilidade e confirmação em operações destrutivas.
+- [x] Criar testes Vitest/Angular TestBed de componentes, estados e idiomas; verificar integração da ponte Tauri.
 
 ### v0.5.0 — Agendamento e armazenamento
 
