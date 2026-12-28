@@ -73,7 +73,7 @@
       },
       {
         "operation": "restore_overwrite",
-        "support": "unsupported"
+        "support": "supported"
       },
       {
         "operation": "selective_restore",
@@ -126,7 +126,7 @@
       },
       {
         "operation": "restore_overwrite",
-        "support": "unsupported"
+        "support": "supported"
       },
       {
         "operation": "selective_restore",
@@ -179,7 +179,7 @@
       },
       {
         "operation": "restore_overwrite",
-        "support": "unsupported"
+        "support": "supported"
       },
       {
         "operation": "selective_restore",

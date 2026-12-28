@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use database_backup_adapters::mysql::{
-    Admin, AdminError, ConnectionInfo, DatabaseState, DumpInfo, Flavor, MysqlTools, MysqlVersion,
-    RestoreProcess, Timeouts, ToolError, inspect_dump, test_connection,
+    Admin, AdminError, ConnectionInfo, DatabaseDefaults, DatabaseState, DumpInfo, Flavor,
+    MysqlTools, MysqlVersion, RestoreProcess, Timeouts, ToolError, inspect_dump, test_connection,
 };
 use database_backup_adapters::postgres::RunnerChoice;
 use database_backup_core::{
@@ -22,6 +22,7 @@ use tracing::{info, warn};
 
 use crate::archive::{VerifiedSource, verify_checksum};
 use crate::progress::CountingReader;
+use crate::replacement::{Content, Outcome, Removal, Replacement, rehearsal_name, replace};
 use crate::{
     Cancellation, ErrorCode, OperationError, Progress, ProgressSink, Stage, TOOL_NAME, commit,
     describe, open_target,
@@ -29,6 +30,7 @@ use crate::{
 
 const EXTENSION: &str = "sql";
 const CATALOG_DATABASE: &str = "information_schema";
+const SYSTEM_DATABASES: [&str; 4] = ["information_schema", "mysql", "performance_schema", "sys"];
 
 #[derive(Debug)]
 pub struct BackupRequest {
@@ -71,6 +73,8 @@ pub struct RestoreRequest {
     pub tls: TlsMode,
 
     pub target_database: String,
+    pub overwrite: bool,
+    pub safety_dir: Option<PathBuf>,
     pub runner: RunnerChoice,
     pub allow_unverified: bool,
     pub timeout: Option<Duration>,
@@ -80,6 +84,8 @@ pub struct RestoreRequest {
 pub struct RestoreOutcome {
     pub restore_id: String,
     pub database: String,
+    pub mode: RestoreMode,
+    pub previous: Option<PathBuf>,
     pub objects: usize,
     pub tables: usize,
     pub checksum_verified: bool,
@@ -92,9 +98,32 @@ pub struct PreparedRestore {
     password: Password,
     tools: MysqlTools,
     admin: Admin,
+    secret_ref: String,
+    existing: Option<Existing>,
     content: DumpInfo,
     verified: VerifiedSource,
     history: History,
+}
+
+struct Existing {
+    tables: u64,
+    defaults: DatabaseDefaults,
+}
+
+struct Swap<'a> {
+    tools: &'a MysqlTools,
+    admin: &'a Admin,
+    target: &'a MysqlConnectionConfig,
+    password: &'a Password,
+    secret_ref: &'a str,
+    safety_dir: Option<&'a Path>,
+    runner: RunnerChoice,
+    timeout: Option<Duration>,
+    defaults: &'a DatabaseDefaults,
+    file: &'a Path,
+    dump: &'a DumpInfo,
+    saved: Option<(PathBuf, DumpInfo)>,
+    cancellation: &'a Cancellation,
 }
 
 struct Destination<'a> {
@@ -116,12 +145,6 @@ struct RestoreLimits<'a> {
 enum Failure {
     Canceled,
     Error(String),
-}
-
-enum Outcome {
-    Succeeded,
-    Canceled,
-    Failed(String),
 }
 
 struct SourceFacts<'a> {
@@ -399,6 +422,19 @@ pub async fn prepare_restore(
         .with_database(&request.target_database)
         .map_err(|error| OperationError::new(ErrorCode::InvalidInput, error.to_string()))?;
 
+    if SYSTEM_DATABASES
+        .iter()
+        .any(|name| name.eq_ignore_ascii_case(target.database()))
+    {
+        return Err(OperationError::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "{} é um banco interno do {flavor}; escolha outro destino",
+                target.database()
+            ),
+        ));
+    }
+
     let history = History::default_path()
         .and_then(|path| History::open(&path))
         .map_err(|error| OperationError::from_source(ErrorCode::Internal, &error))?;
@@ -429,7 +465,7 @@ pub async fn prepare_restore(
         ));
     }
 
-    let (password, _) = secrets
+    let (password, source) = secrets
         .password(&target)
         .map_err(|error| OperationError::from_source(ErrorCode::InvalidInput, &error))?;
     let connected = connect_server(flavor, &server, &password).await?;
@@ -449,24 +485,21 @@ pub async fn prepare_restore(
         .map_err(|error| OperationError::new(ErrorCode::ToolUnavailable, error.to_string()))?;
 
     let admin = Admin::new(&server, &password, Timeouts::default());
-    match admin.database_state(target.database()).await {
-        Ok(DatabaseState::Missing) => {}
-        Ok(DatabaseState::Exists { tables }) => {
-            return Err(OperationError::new(
-                ErrorCode::InvalidInput,
-                format!(
-                    "o banco {} já existe ({tables} tabela(s)); no {flavor} o restore só cria bancos novos, escolha outro --target-database",
-                    target.database()
-                ),
-            )
-            .with_reason("exists"));
-        }
-        Err(error) => {
-            return Err(OperationError::new(
-                ErrorCode::RestoreFailed,
-                describe(&error),
-            ));
-        }
+    let existing = find_existing(&admin, target.database())
+        .await
+        .map_err(|error| OperationError::new(ErrorCode::RestoreFailed, describe(&error)))?;
+    if let Some(existing) = &existing
+        && !request.overwrite
+    {
+        return Err(OperationError::new(
+            ErrorCode::ConfirmationRequired,
+            format!(
+                "o banco {} já existe ({} tabela(s)); escolha outro destino ou use --overwrite para substituí-lo (o atual é salvo antes em um backup)",
+                target.database(),
+                existing.tables
+            ),
+        )
+        .with_reason("exists"));
     }
     Ok(PreparedRestore {
         request,
@@ -474,6 +507,8 @@ pub async fn prepare_restore(
         password,
         tools,
         admin,
+        secret_ref: source.secret_ref(),
+        existing,
         content: dump,
         verified,
         history,
@@ -486,27 +521,50 @@ impl PreparedRestore {
         self.tools.version().to_string()
     }
 
-    pub async fn run(self, cancellation: &Cancellation) -> Result<RestoreOutcome, OperationError> {
+    #[must_use]
+    pub fn existing_tables(&self) -> Option<u64> {
+        self.existing.as_ref().map(|existing| existing.tables)
+    }
+
+    pub async fn run(
+        self,
+        confirmation: Option<&str>,
+        cancellation: &Cancellation,
+    ) -> Result<RestoreOutcome, OperationError> {
         let Self {
             request,
             target,
             password,
             tools,
             admin,
+            secret_ref,
+            existing,
             content: dump,
             verified,
             history,
         } = self;
         let engine = engine(request.flavor);
-        if let Err(error) = admin.create_database(target.database()).await {
+        if existing.is_some() && confirmation != Some(target.database()) {
+            return Err(OperationError::new(
+                ErrorCode::ConfirmationRequired,
+                format!(
+                    "confirmação não confere com {}; nada foi alterado",
+                    target.database()
+                ),
+            ));
+        }
+        if existing.is_none()
+            && let Err(error) = admin.create_database(target.database()).await
+        {
             return Err(OperationError::new(
                 ErrorCode::RestoreFailed,
                 describe(&error),
             ));
         }
-        if let Err(error) = admin
-            .probe_definers(target.database(), &dump.definers)
-            .await
+        if existing.is_none()
+            && let Err(error) = admin
+                .probe_definers(target.database(), &dump.definers)
+                .await
         {
             let cleanup = match admin.drop_database(target.database()).await {
                 Ok(()) => format!(
@@ -537,6 +595,11 @@ impl PreparedRestore {
             });
         }
 
+        let mode = if existing.is_some() {
+            RestoreMode::Overwrite
+        } else {
+            RestoreMode::Create
+        };
         let file_location = request.source.display().to_string();
         let restore_id = history
             .start_restore(&NewRestore {
@@ -548,7 +611,7 @@ impl PreparedRestore {
                 target_host: Some(target.host()),
                 target_port: Some(target.port()),
                 target_database: target.database(),
-                mode: RestoreMode::Create,
+                mode,
             })
             .map_err(|error| OperationError::from_source(ErrorCode::Internal, &error))?;
 
@@ -557,28 +620,58 @@ impl PreparedRestore {
             engine = engine.as_str(),
             restore_id = %restore_id,
             target = %target,
-            mode = RestoreMode::Create.as_str(),
+            mode = mode.as_str(),
             status = "running",
             "restore iniciado"
         );
         let started = Instant::now();
-        let outcome = execute_restore(
-            &tools,
-            &admin,
-            &target,
-            &password,
-            &request.file,
-            &dump,
-            &RestoreLimits {
-                cancellation,
-                timeout: request.timeout,
-            },
-        )
-        .await;
+        let (outcome, previous) = match &existing {
+            Some(existing) => {
+                let mut swap = Swap {
+                    tools: &tools,
+                    admin: &admin,
+                    target: &target,
+                    password: &password,
+                    secret_ref: &secret_ref,
+                    safety_dir: request.safety_dir.as_deref(),
+                    runner: request.runner,
+                    timeout: request.timeout,
+                    defaults: &existing.defaults,
+                    file: &request.file,
+                    dump: &dump,
+                    saved: None,
+                    cancellation,
+                };
+                let replaced = replace(&mut swap, target.database(), cancellation).await;
+                (replaced.outcome, replaced.previous)
+            }
+            None => {
+                let outcome = execute_restore(
+                    &tools,
+                    &admin,
+                    &target,
+                    &password,
+                    &request.file,
+                    &dump,
+                    &RestoreLimits {
+                        cancellation,
+                        timeout: request.timeout,
+                    },
+                )
+                .await;
+                (outcome, None)
+            }
+        };
+        let previous_location = previous.as_ref().map(|path| path.display().to_string());
 
         match outcome {
             Outcome::Succeeded => {
-                let _ = history.finish_restore(&restore_id, ExecutionStatus::Succeeded, None, None);
+                let _ = history.finish_restore(
+                    &restore_id,
+                    ExecutionStatus::Succeeded,
+                    previous_location.as_deref(),
+                    None,
+                );
                 let elapsed = started.elapsed();
                 info!(
                     operation = "restore.run",
@@ -591,6 +684,8 @@ impl PreparedRestore {
                 Ok(RestoreOutcome {
                     restore_id,
                     database: target.database().to_owned(),
+                    mode,
+                    previous,
                     objects: dump.objects(),
                     tables: dump.tables,
                     checksum_verified: verified.matched_reference,
@@ -598,11 +693,18 @@ impl PreparedRestore {
                 })
             }
             Outcome::Canceled => {
-                let message = "restore cancelado; o banco criado para o restore foi apagado";
+                let message = match mode {
+                    RestoreMode::Overwrite => {
+                        "restore cancelado; o banco continua na versão anterior"
+                    }
+                    RestoreMode::Create => {
+                        "restore cancelado; o banco criado para o restore foi apagado"
+                    }
+                };
                 let _ = history.finish_restore(
                     &restore_id,
                     ExecutionStatus::Canceled,
-                    None,
+                    previous_location.as_deref(),
                     Some(message),
                 );
                 info!(operation = "restore.run", engine = engine.as_str(), restore_id = %restore_id, status = "canceled", "restore cancelado");
@@ -612,13 +714,158 @@ impl PreparedRestore {
                 let _ = history.finish_restore(
                     &restore_id,
                     ExecutionStatus::Failed,
-                    None,
+                    previous_location.as_deref(),
                     Some(&message),
                 );
                 info!(operation = "restore.run", engine = engine.as_str(), restore_id = %restore_id, status = "failed", "restore falhou");
                 Err(OperationError::new(ErrorCode::RestoreFailed, message))
             }
         }
+    }
+}
+
+async fn find_existing(admin: &Admin, name: &str) -> Result<Option<Existing>, AdminError> {
+    let DatabaseState::Exists { tables } = admin.database_state(name).await? else {
+        return Ok(None);
+    };
+    Ok(admin
+        .database_defaults(name)
+        .await?
+        .map(|defaults| Existing { tables, defaults }))
+}
+
+impl Swap<'_> {
+    fn source(&self, content: Content) -> Option<(&Path, &DumpInfo)> {
+        match content {
+            Content::New => Some((self.file, self.dump)),
+            Content::Previous => self
+                .saved
+                .as_ref()
+                .map(|(file, dump)| (file.as_path(), dump)),
+        }
+    }
+
+    async fn restore_into(
+        &self,
+        database: &MysqlConnectionConfig,
+        content: Content,
+        limits: &RestoreLimits<'_>,
+    ) -> Outcome {
+        let Some((file, dump)) = self.source(content) else {
+            return Outcome::Failed("a cópia da versão atual não foi criada".to_owned());
+        };
+        let name = database.database();
+        if let Err(error) = self.admin.create_database_with(name, self.defaults).await {
+            return Outcome::Failed(describe(&error));
+        }
+        if let Err(error) = self.admin.probe_definers(name, &dump.definers).await {
+            let message = describe(&error);
+            return match self.admin.drop_database(name).await {
+                Ok(()) => Outcome::Failed(message),
+                Err(error) => Outcome::Failed(format!(
+                    "{message}; ATENÇÃO: não foi possível apagar o banco vazio {name}: {}",
+                    describe(&error)
+                )),
+            };
+        }
+        execute_restore(
+            self.tools,
+            self.admin,
+            database,
+            self.password,
+            file,
+            dump,
+            limits,
+        )
+        .await
+    }
+}
+
+impl Replacement for Swap<'_> {
+    async fn rehearse(&self, content: Content) -> Outcome {
+        let trial = match self.target.with_database(&rehearsal_name()) {
+            Ok(trial) => trial,
+            Err(error) => return Outcome::Failed(error.to_string()),
+        };
+        let limits = RestoreLimits {
+            cancellation: self.cancellation,
+            timeout: self.timeout,
+        };
+        let outcome = self.restore_into(&trial, content, &limits).await;
+        if outcome != Outcome::Succeeded {
+            return outcome;
+        }
+        match self.admin.drop_database(trial.database()).await {
+            Ok(()) => Outcome::Succeeded,
+            Err(error) => Outcome::Failed(format!(
+                "não foi possível apagar o banco temporário {}: {}",
+                trial.database(),
+                describe(&error)
+            )),
+        }
+    }
+
+    async fn save_current(&mut self) -> Result<PathBuf, Outcome> {
+        let failed = |error: OperationError| match error.code() {
+            ErrorCode::Canceled => Outcome::Canceled,
+            _ => Outcome::Failed(format!(
+                "não foi possível salvar a versão atual: {}",
+                error.message()
+            )),
+        };
+        let backup = prepare_backup(BackupRequest {
+            flavor: self.tools.flavor(),
+            config: self.target.clone(),
+            password: Password::new(self.password.expose().to_owned()),
+            secret_ref: self.secret_ref.to_owned(),
+            output_dir: self.safety_dir.map(Path::to_owned),
+            runner: self.runner,
+            timeout: self.timeout,
+            encoding: Encoding::default(),
+        })
+        .await
+        .map_err(failed)?;
+        let saved = backup
+            .run(self.cancellation, &|_: Progress| {})
+            .await
+            .map_err(failed)?;
+        let path = saved.artifact.path;
+        let dump = inspect(&path).await.map_err(failed)?;
+        self.saved = Some((path.clone(), dump));
+        Ok(path)
+    }
+
+    async fn remove_current(&self) -> Removal {
+        let name = self.target.database();
+        let Err(error) = self.admin.drop_database(name).await else {
+            return Removal::Removed;
+        };
+        let message = describe(&error);
+        let expected = self.saved.as_ref().map(|(_, dump)| dump.tables as u64);
+        match self.admin.database_state(name).await {
+            Ok(DatabaseState::Exists { tables }) if Some(tables) == expected => {
+                Removal::Untouched(message)
+            }
+            _ => Removal::Unknown(message),
+        }
+    }
+
+    async fn fill(&self, content: Content) -> Outcome {
+        if let Err(error) = self.admin.drop_database(self.target.database()).await {
+            return Outcome::Failed(describe(&error));
+        }
+        let unstoppable = Cancellation::new();
+        let limits = match content {
+            Content::New => RestoreLimits {
+                cancellation: self.cancellation,
+                timeout: self.timeout,
+            },
+            Content::Previous => RestoreLimits {
+                cancellation: &unstoppable,
+                timeout: None,
+            },
+        };
+        self.restore_into(self.target, content, &limits).await
     }
 }
 

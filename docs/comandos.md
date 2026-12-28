@@ -57,9 +57,9 @@ O envio para S3 (`remote`) está em [`armazenamento-s3.md`](armazenamento-s3.md)
 No `restore`, o SGBD vem do manifesto ou do cabeçalho do arquivo, e `--engine` é opcional: um `--engine`
 (ou perfil) de outro SGBD é recusado com código 10, antes de qualquer conexão. No `backup`, um caminho
 de arquivo como argumento (`dbu backup ./app.db`) é um backup SQLite; um nome é um perfil.
-Com `mysql` ou `mariadb`, a porta padrão é 3306 e o restore só cria bancos novos (`--overwrite` é recusado).
+Com `mysql` ou `mariadb`, a porta padrão é 3306 e `--overwrite` salva o banco atual em um backup e depois o recria.
 Com `mongodb`, a porta padrão é 27017; `--auth-database` (padrão `admin`; só vale com este SGBD)
-indica o banco onde o usuário foi criado; o restore só cria bancos novos (`--overwrite` é recusado);
+indica o banco onde o usuário foi criado; `--overwrite` salva o banco atual em um backup e depois o recria;
 só são aceitos um standalone ou o primário de um replica set; e o backup é de um banco, sem
 snapshot de um único instante (a CLI avisa). Permissões necessárias em
 [`configuracao.md`](configuracao.md#mongodb-usuário-banco-de-autenticação-e-permissões).

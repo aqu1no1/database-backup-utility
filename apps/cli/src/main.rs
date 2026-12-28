@@ -193,7 +193,7 @@ const VERIFY_EXAMPLES: &str = "Exemplos:
 const RESTORE_HELP: &str = concat!(
     "Por padrão só cria um banco novo. Sobrescrever um banco com dados exige --overwrite e confirmação;\n",
     "o anterior é mantido como <destino>__previous_<data> (PostgreSQL) ou <arquivo>.previous-<data> (SQLite).\n",
-    "No MySQL e no MongoDB só é possível restaurar em um banco que ainda não existe (--overwrite não é suportado).\n",
+    "No MySQL, no MariaDB e no MongoDB o banco é apagado e recriado, depois de salvo em um backup e de um teste em banco temporário.\n",
     "O SGBD vem do manifesto ou do cabeçalho do arquivo; um --engine (ou perfil) de outro SGBD é recusado (código 10).\n",
     "--to é o banco de destino (ou o arquivo de destino, num backup SQLite).\n\n",
     "Exemplos:\n",

@@ -379,12 +379,13 @@ async fn backup_verify_and_restore_round_trip_preserves_data_on_each_topology() 
 }
 
 #[tokio::test]
-async fn existing_database_and_overwrite_are_refused_without_changes() -> TestResult {
+async fn an_existing_database_is_only_replaced_with_the_confirmed_name() -> TestResult {
     let db = MongoTestDb::start_seeded().await?;
     let env = Env::new();
     let backup = env.backup(&db, "docker");
     assert_code(&backup, 0);
     let file = PathBuf::from(json(&backup)["file"].as_str().unwrap());
+    let original = db.snapshot(db.database()).await?;
     let client = db.client().await?;
     client
         .database(db.database())
@@ -403,21 +404,16 @@ async fn existing_database_and_overwrite_are_refused_without_changes() -> TestRe
         &db,
         &file,
         db.database(),
-        &["--overwrite", "--confirm", db.database()],
+        &["--overwrite", "--confirm", "outro"],
     );
-    let reserved = env.restore(&db, &file, "admin", &[]);
+    let reserved = env.restore(&db, &file, "admin", &["--overwrite", "--confirm", "admin"]);
     let invalid = env.restore(&db, &file, "a.b", &[]);
 
-    assert_code(&existing, 2);
+    assert_code(&existing, 12);
     assert!(text(&existing).contains("já existe"), "{}", text(&existing));
-    assert_code(&empty, 2);
+    assert_code(&empty, 12);
     assert!(text(&empty).contains("já existe"), "{}", text(&empty));
-    assert_code(&overwrite, 2);
-    assert!(
-        text(&overwrite).contains("restore sobrescrevendo destino existente não está disponível"),
-        "{}",
-        text(&overwrite)
-    );
+    assert_code(&overwrite, 12);
     assert_code(&reserved, 2);
     assert!(
         text(&reserved).contains("interno do MongoDB"),
@@ -427,6 +423,27 @@ async fn existing_database_and_overwrite_are_refused_without_changes() -> TestRe
     assert_code(&invalid, 2);
     assert_eq!(db.snapshot(db.database()).await?, before);
     assert_eq!(db.snapshot("vazio").await?.collections.len(), 1);
+
+    let replaced = env.restore(
+        &db,
+        &file,
+        db.database(),
+        &["--overwrite", "--confirm", db.database()],
+    );
+    assert_code(&replaced, 0);
+    let report = json(&replaced);
+    assert_eq!(report["mode"], "overwrite");
+    assert_eq!(db.snapshot(db.database()).await?, original);
+    let previous = PathBuf::from(report["previous_database"].as_str().unwrap());
+    assert_code(&env.restore(&db, &previous, "voltou", &[]), 0);
+    assert_eq!(db.snapshot("voltou").await?, before);
+    assert!(
+        !client
+            .list_database_names()
+            .await?
+            .iter()
+            .any(|name| name.starts_with("dbu_trial_"))
+    );
 
     let wrong = env.run_with_password(
         "senha-errada",

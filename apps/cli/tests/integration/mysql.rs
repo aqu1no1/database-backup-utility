@@ -295,7 +295,7 @@ async fn backup_verify_and_restore_round_trip_preserves_data() -> TestResult {
 }
 
 #[tokio::test]
-async fn existing_database_and_overwrite_are_refused_without_changes() -> TestResult {
+async fn an_existing_database_is_only_replaced_with_the_confirmed_name() -> TestResult {
     let db = MysqlTestDb::start_seeded().await?;
     let env = Env::new();
     let backup = env.backup(&db, "docker");
@@ -316,18 +316,16 @@ async fn existing_database_and_overwrite_are_refused_without_changes() -> TestRe
         &db,
         &file,
         db.database(),
-        &["--overwrite", "--confirm", db.database()],
+        &["--overwrite", "--confirm", "outro"],
     );
+    let system = env.restore(&db, &file, "mysql", &["--overwrite", "--confirm", "mysql"]);
 
-    assert_code(&existing, 2);
+    assert_code(&existing, 12);
     assert!(text(&existing).contains("já existe"), "{}", text(&existing));
-    assert_code(&empty, 2);
-    assert_code(&overwrite, 2);
-    assert!(
-        text(&overwrite).contains("restore sobrescrevendo destino existente não está disponível"),
-        "{}",
-        text(&overwrite)
-    );
+    assert_code(&empty, 12);
+    assert_code(&overwrite, 12);
+    assert_code(&system, 2);
+    assert!(text(&system).contains("banco interno"), "{}", text(&system));
     assert_eq!(snapshot(&db, db.database()).await?, before);
     assert_eq!(
         db.rows(
@@ -376,6 +374,127 @@ async fn existing_database_and_overwrite_are_refused_without_changes() -> TestRe
     assert_code(&wrong, 3);
     assert_code(&missing, 4);
     assert!(!text(&wrong).contains("senha-errada"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn overwrite_saves_the_current_version_first_and_undoes_a_failed_swap() -> TestResult {
+    let db = MysqlTestDb::start_seeded().await?;
+    let env = Env::new();
+    let backup = env.backup(&db, "docker");
+    assert_code(&backup, 0);
+    let file = PathBuf::from(json(&backup)["file"].as_str().unwrap());
+    let original = snapshot(&db, db.database()).await?;
+    db.execute(
+        "information_schema",
+        &format!(
+            "ALTER DATABASE `{}` CHARACTER SET latin1 COLLATE latin1_bin",
+            db.database()
+        ),
+    )
+    .await?;
+    db.execute(
+        db.database(),
+        "INSERT INTO customers (name, email) VALUES ('Nova', 'nova@example.com')",
+    )
+    .await?;
+    let changed = snapshot(&db, db.database()).await?;
+    let confirmed = ["--overwrite", "--confirm", db.database()];
+
+    let source = std::fs::read_to_string(&file)?;
+    let insert = source
+        .find("INSERT INTO `orders`")
+        .expect("insert de orders");
+    let broken = env.path("quebrado.sql");
+    write_private(
+        &broken,
+        format!(
+            "{}INSERT INTO tabela_inexistente VALUES (1);\n{}",
+            &source[..insert],
+            &source[insert..]
+        )
+        .as_bytes(),
+    );
+    let refused = env.restore(
+        &db,
+        &broken,
+        db.database(),
+        &[
+            "--overwrite",
+            "--confirm",
+            db.database(),
+            "--allow-unverified",
+        ],
+    );
+    assert_code(&refused, 11);
+    assert!(
+        text(&refused).contains("não foi alterado"),
+        "{}",
+        text(&refused)
+    );
+    assert_eq!(snapshot(&db, db.database()).await?, changed);
+
+    let footer = source.rfind("-- Dump completed").expect("rodapé do dump");
+    let trap = env.path("so_no_destino.sql");
+    write_private(
+        &trap,
+        format!(
+            "{}INSERT INTO customers (id, name, email) SELECT id, name, email FROM customers WHERE DATABASE() NOT LIKE 'dbu\\_trial\\_%';\n{}",
+            &source[..footer],
+            &source[footer..]
+        )
+        .as_bytes(),
+    );
+    let undone = env.restore(
+        &db,
+        &trap,
+        db.database(),
+        &[
+            "--overwrite",
+            "--confirm",
+            db.database(),
+            "--allow-unverified",
+        ],
+    );
+    assert_code(&undone, 11);
+    assert!(
+        text(&undone).contains("devolvido à versão anterior"),
+        "{}",
+        text(&undone)
+    );
+    assert_eq!(snapshot(&db, db.database()).await?, changed);
+
+    let replaced = env.restore(&db, &file, db.database(), &confirmed);
+    assert_code(&replaced, 0);
+    let report = json(&replaced);
+    assert_eq!(report["mode"], "overwrite");
+    assert_eq!(snapshot(&db, db.database()).await?, original);
+    let previous = PathBuf::from(report["previous_database"].as_str().unwrap());
+    assert!(previous.is_file());
+
+    assert_eq!(
+        db.rows(
+            "information_schema",
+            &format!(
+                "SELECT DEFAULT_COLLATION_NAME FROM SCHEMATA WHERE SCHEMA_NAME = '{}'",
+                db.database()
+            )
+        )
+        .await?,
+        vec![vec!["latin1_bin".to_owned()]]
+    );
+    assert_eq!(
+        db.rows(
+            "information_schema",
+            "SELECT COUNT(*) FROM SCHEMATA WHERE SCHEMA_NAME LIKE 'dbu%trial%'"
+        )
+        .await?,
+        vec![vec!["0".to_owned()]]
+    );
+
+    assert_code(&env.restore(&db, &previous, "voltou", &[]), 0);
+    assert_eq!(snapshot(&db, "voltou").await?, changed);
+    assert!(!text(&replaced).contains(db.password()));
     Ok(())
 }
 

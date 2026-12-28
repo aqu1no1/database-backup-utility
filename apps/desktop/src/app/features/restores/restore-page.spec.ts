@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { provideBackend } from '../../core/backend/backend.providers';
 import { MockBackend } from '../../core/backend/mock-backend';
 import { MOCK_SQLITE_FILE } from '../../core/backend/mock-data';
@@ -113,12 +114,27 @@ describe('RestorePage', () => {
     expect(element.textContent).toContain('my_database__previous_20261020T181000Z');
   });
 
-  it('explains why MySQL cannot be overwritten', async () => {
-    const { element, radio, press } = await render('loja', undefined);
+  it('says that MySQL is recreated from the backup and shows where the current one was saved', async () => {
+    const { element, backend, press, choose, type } = await render('loja', undefined);
+    await press('Continuar');
+    await choose('Sobrescrever a origem');
+    await press('Continuar para confirmação');
+    expect(element.textContent).toContain('O banco será apagado e recriado');
+
+    await type('loja');
+    await press('Sobrescrever e restaurar');
+
+    expect(backend.restores[0]?.destination).toEqual({ kind: 'overwrite', confirmation: 'loja' });
+    expect(element.textContent).toContain('/backups/loja/loja-20261020T181000Z');
+  });
+
+  it('blocks overwriting when the engine does not support it', async () => {
+    const { radio, press } = await render('loja', undefined, (mock) => {
+      mock.listCapabilities = () => of([{ engine: 'mysql', capabilities: [] }]);
+    });
     await press('Continuar');
 
     expect(radio('Sobrescrever a origem').disabled).toBe(true);
-    expect(element.textContent).toContain('loja não pode ser sobrescrito');
   });
 
   it('checks the private key as soon as it is chosen and blocks a wrong one', async () => {

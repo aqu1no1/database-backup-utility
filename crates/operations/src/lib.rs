@@ -2,6 +2,7 @@ mod cancellation;
 mod error;
 mod output;
 mod progress;
+mod replacement;
 
 pub mod archive;
 pub mod connection;

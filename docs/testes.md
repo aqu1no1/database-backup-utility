@@ -84,7 +84,7 @@ FK, view, trigger, UTF-8 e `VARBINARY`).
   aparece em argumentos, ambiente do container nem erros; `\!`/`system` dentro do dump não executam
   nada; cliente ausente; dump truncado.
 - `apps/cli/tests/integration/mysql.rs`: ciclo `connection test` → `backup run` → `backup verify` →
-  `restore run` pela CLI, recusa de banco existente e de `--overwrite`, dump adulterado ou truncado
+  `restore run` pela CLI, recusa de banco existente sem confirmação, sobrescrita com cópia do atual e volta em caso de falha, dump adulterado ou truncado
   (código 10), restore que falha no meio (código 11, banco criado apagado), e
   `risky_mysql_objects_are_caught_before_they_cost_a_backup_or_a_restore`: tabela MyISAM listada no
   JSON e no manifesto, usuário sem privilégio de `DEFINER` recusado antes de restaurar dados e
@@ -135,7 +135,7 @@ UTF-8, uma coleção com validador e um documento legado que o viola, uma coleç
   recusadas (scripts falsos, só Unix).
 - `apps/cli/tests/integration/mongo.rs`: ciclo `connection test` → `backup run` → `backup verify` →
   `restore run` pela CLI no standalone e no replica set, conferindo manifesto, histórico, ausência da
-  senha nas saídas e `TMPDIR` vazio; recusa de banco existente, de `--overwrite` e de banco
+  senha nas saídas e `TMPDIR` vazio; recusa de banco existente sem confirmação, sobrescrita com cópia do atual e recusa de banco
   reservado; archive adulterado ou truncado (código 10); restore que falha no meio por `_id`
   duplicado (código 11, banco criado apagado); ferramentas ausentes (código 7, sugere
   `--runner docker`).
@@ -250,7 +250,7 @@ código foi restaurado. Todas as mutações foram detectadas:
 | Banco criado não apagado após restore MySQL com falha (DB-20) | `mysql::damaged_dumps_are_rejected_and_failed_restore_leaves_no_database` |
 | Detecção de trigger/evento com `;` final desligada (DB-20) | `dump::trigger_or_event_body_ending_in_semicolon_is_unrestorable`, `mysql::risky_mysql_objects_…` |
 | Sonda de `DEFINER` desligada (DB-20) | `mysql::risky_mysql_objects_…` |
-| Restore MySQL aceita banco existente (DB-20) | `mysql::existing_database_and_overwrite_are_refused_without_changes` |
+| Restore MySQL aceita banco existente sem confirmação (DB-20) | `mysql::an_existing_database_is_only_replaced_with_the_confirmed_name` |
 
 ## Regras
 

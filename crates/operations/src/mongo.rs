@@ -23,6 +23,7 @@ use tracing::{info, warn};
 
 use crate::archive::{VerifiedSource, verify_checksum};
 use crate::progress::CountingReader;
+use crate::replacement::{Content, Outcome, Removal, Replacement, rehearsal_name, replace};
 use crate::{
     Cancellation, ErrorCode, OperationError, Progress, ProgressSink, Stage, TOOL_NAME, commit,
     describe, open_target,
@@ -74,6 +75,8 @@ pub struct RestoreRequest {
     pub tls: TlsMode,
     pub auth_database: String,
     pub target_database: String,
+    pub overwrite: bool,
+    pub safety_dir: Option<PathBuf>,
     pub runner: RunnerChoice,
     pub allow_unverified: bool,
     pub timeout: Option<Duration>,
@@ -83,6 +86,8 @@ pub struct RestoreRequest {
 pub struct RestoreOutcome {
     pub restore_id: String,
     pub database: String,
+    pub mode: RestoreMode,
+    pub previous: Option<PathBuf>,
     pub objects: usize,
     pub collections: usize,
     pub checksum_verified: bool,
@@ -95,9 +100,26 @@ pub struct PreparedRestore {
     password: Password,
     tools: MongoTools,
     admin: Admin,
+    secret_ref: String,
+    existing: Option<usize>,
     content: ArchiveInfo,
     verified: VerifiedSource,
     history: History,
+}
+
+struct Swap<'a> {
+    tools: &'a MongoTools,
+    admin: &'a Admin,
+    target: &'a MongoConnectionConfig,
+    password: &'a Password,
+    secret_ref: &'a str,
+    safety_dir: Option<&'a Path>,
+    runner: RunnerChoice,
+    timeout: Option<Duration>,
+    file: &'a Path,
+    archive: &'a ArchiveInfo,
+    saved: Option<(PathBuf, ArchiveInfo)>,
+    cancellation: &'a Cancellation,
 }
 
 struct Destination<'a> {
@@ -119,12 +141,6 @@ struct RestoreLimits<'a> {
 enum Failure {
     Canceled,
     Error(String),
-}
-
-enum Outcome {
-    Succeeded,
-    Canceled,
-    Failed(String),
 }
 
 pub async fn prepare_backup(request: BackupRequest) -> Result<PreparedBackup, OperationError> {
@@ -399,7 +415,7 @@ pub async fn prepare_restore(
         ));
     }
 
-    let (password, _) = secrets
+    let (password, source) = secrets
         .password(&target)
         .map_err(|error| OperationError::from_source(ErrorCode::InvalidInput, &error))?;
     let server = connect_server(&target, &password, false).await?;
@@ -419,7 +435,12 @@ pub async fn prepare_restore(
         .map_err(|error| OperationError::new(ErrorCode::ToolUnavailable, error.to_string()))?;
 
     let admin = Admin::new(&target, &password, Timeouts::default());
-    require_missing(&admin, target.database()).await?;
+    let existing = find_existing(&admin, target.database()).await?;
+    if let Some(collections) = existing
+        && !request.overwrite
+    {
+        return Err(already_exists(target.database(), collections));
+    }
 
     Ok(PreparedRestore {
         request,
@@ -427,6 +448,8 @@ pub async fn prepare_restore(
         password,
         tools,
         admin,
+        secret_ref: source.secret_ref(),
+        existing,
         content: archive,
         verified,
         history,
@@ -439,18 +462,45 @@ impl PreparedRestore {
         self.tools.version().to_string()
     }
 
-    pub async fn run(self, cancellation: &Cancellation) -> Result<RestoreOutcome, OperationError> {
+    #[must_use]
+    pub fn existing_collections(&self) -> Option<usize> {
+        self.existing
+    }
+
+    pub async fn run(
+        self,
+        confirmation: Option<&str>,
+        cancellation: &Cancellation,
+    ) -> Result<RestoreOutcome, OperationError> {
         let Self {
             request,
             target,
             password,
             tools,
             admin,
+            secret_ref,
+            existing,
             content: archive,
             verified,
             history,
         } = self;
-        require_missing(&admin, target.database()).await?;
+        let mode = if existing.is_some() {
+            if confirmation != Some(target.database()) {
+                return Err(OperationError::new(
+                    ErrorCode::ConfirmationRequired,
+                    format!(
+                        "confirmação não confere com {}; nada foi alterado",
+                        target.database()
+                    ),
+                ));
+            }
+            RestoreMode::Overwrite
+        } else {
+            if let Some(collections) = find_existing(&admin, target.database()).await? {
+                return Err(already_exists(target.database(), collections));
+            }
+            RestoreMode::Create
+        };
         let file_location = request.source.display().to_string();
         let restore_id = history
             .start_restore(&NewRestore {
@@ -462,7 +512,7 @@ impl PreparedRestore {
                 target_host: Some(target.host()),
                 target_port: Some(target.port()),
                 target_database: target.database(),
-                mode: RestoreMode::Create,
+                mode,
             })
             .map_err(|error| OperationError::from_source(ErrorCode::Internal, &error))?;
 
@@ -471,28 +521,54 @@ impl PreparedRestore {
             engine = ENGINE.as_str(),
             restore_id = %restore_id,
             target = %target,
-            mode = RestoreMode::Create.as_str(),
+            mode = mode.as_str(),
             status = "running",
             "restore iniciado"
         );
         let started = Instant::now();
-        let outcome = execute_restore(
-            &tools,
-            &admin,
-            &target,
-            &password,
-            &request.file,
-            &archive,
-            &RestoreLimits {
-                cancellation,
+        let (outcome, previous) = if mode == RestoreMode::Overwrite {
+            let mut swap = Swap {
+                tools: &tools,
+                admin: &admin,
+                target: &target,
+                password: &password,
+                secret_ref: &secret_ref,
+                safety_dir: request.safety_dir.as_deref(),
+                runner: request.runner,
                 timeout: request.timeout,
-            },
-        )
-        .await;
+                file: &request.file,
+                archive: &archive,
+                saved: None,
+                cancellation,
+            };
+            let replaced = replace(&mut swap, target.database(), cancellation).await;
+            (replaced.outcome, replaced.previous)
+        } else {
+            let outcome = execute_restore(
+                &tools,
+                &admin,
+                &target,
+                &password,
+                &request.file,
+                &archive,
+                &RestoreLimits {
+                    cancellation,
+                    timeout: request.timeout,
+                },
+            )
+            .await;
+            (outcome, None)
+        };
+        let previous_location = previous.as_ref().map(|path| path.display().to_string());
 
         match outcome {
             Outcome::Succeeded => {
-                let _ = history.finish_restore(&restore_id, ExecutionStatus::Succeeded, None, None);
+                let _ = history.finish_restore(
+                    &restore_id,
+                    ExecutionStatus::Succeeded,
+                    previous_location.as_deref(),
+                    None,
+                );
                 let elapsed = started.elapsed();
                 info!(
                     operation = "restore.run",
@@ -505,6 +581,8 @@ impl PreparedRestore {
                 Ok(RestoreOutcome {
                     restore_id,
                     database: target.database().to_owned(),
+                    mode,
+                    previous,
                     objects: archive.objects(),
                     collections: archive.collections(),
                     checksum_verified: verified.matched_reference,
@@ -512,11 +590,18 @@ impl PreparedRestore {
                 })
             }
             Outcome::Canceled => {
-                let message = "restore cancelado; o banco criado para o restore foi apagado";
+                let message = match mode {
+                    RestoreMode::Overwrite => {
+                        "restore cancelado; o banco continua na versão anterior"
+                    }
+                    RestoreMode::Create => {
+                        "restore cancelado; o banco criado para o restore foi apagado"
+                    }
+                };
                 let _ = history.finish_restore(
                     &restore_id,
                     ExecutionStatus::Canceled,
-                    None,
+                    previous_location.as_deref(),
                     Some(message),
                 );
                 info!(operation = "restore.run", engine = ENGINE.as_str(), restore_id = %restore_id, status = "canceled", "restore cancelado");
@@ -526,7 +611,7 @@ impl PreparedRestore {
                 let _ = history.finish_restore(
                     &restore_id,
                     ExecutionStatus::Failed,
-                    None,
+                    previous_location.as_deref(),
                     Some(&message),
                 );
                 info!(operation = "restore.run", engine = ENGINE.as_str(), restore_id = %restore_id, status = "failed", "restore falhou");
@@ -536,20 +621,144 @@ impl PreparedRestore {
     }
 }
 
-async fn require_missing(admin: &Admin, name: &str) -> Result<(), OperationError> {
+async fn find_existing(admin: &Admin, name: &str) -> Result<Option<usize>, OperationError> {
     match admin.database_state(name).await {
-        Ok(DatabaseState::Missing) => Ok(()),
-        Ok(DatabaseState::Exists { collections }) => Err(OperationError::new(
-            ErrorCode::InvalidInput,
-            format!(
-                "o banco {name} já existe ({collections} coleção(ões)); no MongoDB o restore só cria bancos novos, escolha outro --target-database"
-            ),
-        )
-        .with_reason("exists")),
+        Ok(DatabaseState::Missing) => Ok(None),
+        Ok(DatabaseState::Exists { collections }) => Ok(Some(collections)),
         Err(error) => Err(OperationError::new(
             ErrorCode::RestoreFailed,
             error.to_string(),
         )),
+    }
+}
+
+fn already_exists(name: &str, collections: usize) -> OperationError {
+    OperationError::new(
+        ErrorCode::ConfirmationRequired,
+        format!(
+            "o banco {name} já existe ({collections} coleção(ões)); escolha outro destino ou use --overwrite para substituí-lo (o atual é salvo antes em um backup)"
+        ),
+    )
+    .with_reason("exists")
+}
+
+impl Swap<'_> {
+    async fn restore_into(
+        &self,
+        database: &MongoConnectionConfig,
+        content: Content,
+        limits: &RestoreLimits<'_>,
+    ) -> Outcome {
+        let (file, archive) = match (content, &self.saved) {
+            (Content::New, _) => (self.file, self.archive),
+            (Content::Previous, Some((file, archive))) => (file.as_path(), archive),
+            (Content::Previous, None) => {
+                return Outcome::Failed("a cópia da versão atual não foi criada".to_owned());
+            }
+        };
+        execute_restore(
+            self.tools,
+            self.admin,
+            database,
+            self.password,
+            file,
+            archive,
+            limits,
+        )
+        .await
+    }
+}
+
+impl Replacement for Swap<'_> {
+    async fn rehearse(&self, content: Content) -> Outcome {
+        let trial = match self.target.with_database(&rehearsal_name()) {
+            Ok(trial) => trial,
+            Err(error) => return Outcome::Failed(error.to_string()),
+        };
+        match find_existing(self.admin, trial.database()).await {
+            Ok(None) => {}
+            Ok(Some(_)) => {
+                return Outcome::Failed(format!(
+                    "o banco temporário {} já existe",
+                    trial.database()
+                ));
+            }
+            Err(error) => return Outcome::Failed(error.message().to_owned()),
+        }
+        let limits = RestoreLimits {
+            cancellation: self.cancellation,
+            timeout: self.timeout,
+        };
+        let outcome = self.restore_into(&trial, content, &limits).await;
+        if outcome != Outcome::Succeeded {
+            return outcome;
+        }
+        match self.admin.drop_database(trial.database()).await {
+            Ok(()) => Outcome::Succeeded,
+            Err(error) => Outcome::Failed(format!(
+                "não foi possível apagar o banco temporário {}: {error}",
+                trial.database()
+            )),
+        }
+    }
+
+    async fn save_current(&mut self) -> Result<PathBuf, Outcome> {
+        let failed = |error: OperationError| match error.code() {
+            ErrorCode::Canceled => Outcome::Canceled,
+            _ => Outcome::Failed(format!(
+                "não foi possível salvar a versão atual: {}",
+                error.message()
+            )),
+        };
+        let backup = prepare_backup(BackupRequest {
+            config: self.target.clone(),
+            password: Password::new(self.password.expose().to_owned()),
+            secret_ref: self.secret_ref.to_owned(),
+            output_dir: self.safety_dir.map(Path::to_owned),
+            runner: self.runner,
+            timeout: self.timeout,
+            encoding: Encoding::default(),
+        })
+        .await
+        .map_err(failed)?;
+        let saved = backup
+            .run(self.cancellation, &|_: Progress| {})
+            .await
+            .map_err(failed)?;
+        let path = saved.artifact.path;
+        let archive = inspect(&path).await.map_err(failed)?;
+        self.saved = Some((path.clone(), archive));
+        Ok(path)
+    }
+
+    async fn remove_current(&self) -> Removal {
+        let name = self.target.database();
+        let Err(error) = self.admin.drop_database(name).await else {
+            return Removal::Removed;
+        };
+        let expected = self.saved.as_ref().map(|(_, archive)| &archive.contents);
+        match self.admin.contents(name).await {
+            Ok(found) if Some(&found) == expected => Removal::Untouched(error.to_string()),
+            _ => Removal::Unknown(error.to_string()),
+        }
+    }
+
+    async fn fill(&self, content: Content) -> Outcome {
+        if let Err(error) = self.admin.drop_database(self.target.database()).await {
+            return Outcome::Failed(error.to_string());
+        }
+        let unstoppable = Cancellation::new();
+        let limits = match content {
+            Content::New => RestoreLimits {
+                cancellation: self.cancellation,
+                timeout: self.timeout,
+            },
+            Content::Previous => RestoreLimits {
+                cancellation: &unstoppable,
+                timeout: None,
+            },
+        };
+        self.restore_into(self.target, content, &limits).await
     }
 }
 
