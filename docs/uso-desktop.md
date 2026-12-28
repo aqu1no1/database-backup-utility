@@ -61,7 +61,8 @@ detalhe de um backup tem o envio manual.
 
 ## Limites atuais
 
-- Uma operação por vez. Fechar o app interrompe o que estiver em andamento.
+- Até duas operações ao mesmo tempo e uma por banco; as demais esperam na fila. Fechar o app interrompe o
+  que estiver em andamento.
 - Os agendamentos só rodam depois de instalar o timer do sistema pela CLI, com `dbu schedule install` (ver
   [agendamento](agendamento.md)). O app usa o fuso do sistema; outro fuso ou janela, só pela CLI.
 - Listar, baixar e limpar os backups que estão no S3 é pela CLI (ver
