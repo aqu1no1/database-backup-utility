@@ -16,5 +16,8 @@ ignore-build-dependencies = true
 [webpki-roots]
 accepted = ["CDLA-Permissive-2.0"]
 
+[webpki-root-certs]
+accepted = ["CDLA-Permissive-2.0"]
+
 [tiny-keccak]
 accepted = ["CC0-1.0"]
