@@ -552,6 +552,7 @@ impl WorkDir {
 
 impl Drop for WorkDir {
     fn drop(&mut self) {
+        crate::hold::release_before_moving(&mut self.lock);
         let _ = std::fs::remove_dir_all(&self.path);
         drop(self.lock.take());
     }
@@ -612,8 +613,8 @@ fn remove_orphan_work_dirs(base: &Path) {
         if !std::fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_dir()) {
             continue;
         }
-        let orphan = match std::fs::File::open(path.join(WORK_LOCK_FILE)) {
-            Ok(file) => file.try_lock().is_ok(),
+        let orphan = match crate::hold::claim(&path.join(WORK_LOCK_FILE)) {
+            Ok(claimed) => claimed.is_some(),
             Err(error) => error.kind() == io::ErrorKind::NotFound && older_than_orphan_age(&path),
         };
         if orphan {
