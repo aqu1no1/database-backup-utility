@@ -19,6 +19,7 @@ import newConnection from './contract/new-connection.json';
 import restoreEvents from './contract/restore-events.json';
 import restoreRequests from './contract/restore-requests.json';
 import restoreResult from './contract/restore-result.json';
+import schedules from './contract/schedules.json';
 import settings from './contract/settings.json';
 import verification from './contract/verification.json';
 import {
@@ -60,6 +61,8 @@ describe('TauriBackend', () => {
     const responses: Record<string, unknown> = {
       history_list: history,
       connections_list: connections,
+      schedules_list: schedules,
+      schedules_set_enabled: schedules,
       settings_get: settings,
       settings_set: settings,
     };
@@ -67,6 +70,8 @@ describe('TauriBackend', () => {
 
     expect(await firstValueFrom(tauri.listHistory())).toEqual(history);
     expect(await firstValueFrom(tauri.listConnections())).toEqual(connections);
+    expect(await firstValueFrom(tauri.listSchedules())).toEqual(schedules);
+    expect(await firstValueFrom(tauri.setScheduleEnabled('noite', false))).toEqual(schedules);
     expect(await firstValueFrom(tauri.getSettings())).toEqual(settings);
     expect(
       await firstValueFrom(

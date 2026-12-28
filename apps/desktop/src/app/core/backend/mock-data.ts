@@ -5,6 +5,7 @@ import {
   DATABASE_ENGINES,
   EngineCapabilities,
   HistoryItem,
+  Schedule,
   ServerEngine,
   Settings,
   Verification,
@@ -218,6 +219,29 @@ export const MOCK_ARTIFACTS: Readonly<Record<string, readonly Artifact[]>> = {
     },
   ],
 };
+
+export const MOCK_SCHEDULES: readonly Schedule[] = [
+  {
+    name: 'noite',
+    connection: 'development',
+    time: '02:30',
+    days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+    timezone: 'America/Sao_Paulo',
+    enabled: true,
+    nextRunAt: '2026-10-21T02:30:00-03:00',
+    lastRun: { status: 'succeeded', at: '2026-10-20T02:30:00-03:00', errorCode: null },
+  },
+  {
+    name: 'semanal',
+    connection: 'loja',
+    time: '03:00',
+    days: ['sun'],
+    timezone: 'America/Sao_Paulo',
+    enabled: false,
+    nextRunAt: '2026-10-25T03:00:00-03:00',
+    lastRun: { status: 'failed', at: '2026-10-18T03:00:00-03:00', errorCode: 'unreachable' },
+  },
+];
 
 export function mockVerification(artifact: Artifact): Verification {
   return {

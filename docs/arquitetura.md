@@ -120,7 +120,8 @@ flowchart TD
   em andamento sem adivinhar.
 - O histórico interno (`crates/history`) também é SQLite, mas é outro arquivo: a CLI recusa usá-lo
   como origem ou destino de backup e restore.
-- Agendamento invoca a CLI com mecanismo independente da janela desktop, não incluído no MVP.
+- O agendador do sistema chama `dbu schedule run` a cada minuto, sem depender da janela desktop (ver
+  [agendamento](agendamento.md)).
 
 ## Organização da CLI
 

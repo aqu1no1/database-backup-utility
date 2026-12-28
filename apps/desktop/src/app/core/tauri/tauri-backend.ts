@@ -13,6 +13,7 @@ import {
   NewConnection,
   RestoreRequest,
   RestoreUpdate,
+  Schedule,
   Settings,
   Verification,
 } from '../backend/backend.models';
@@ -30,6 +31,7 @@ import {
   parseRestoreEvent,
   parseRestoreResult,
   parseFlag,
+  parseSchedules,
   parseSettings,
   parseText,
   parseTexts,
@@ -136,6 +138,14 @@ export class TauriBackend implements Backend {
 
   listHistory(): Observable<readonly HistoryItem[]> {
     return this.call('history_list', parseHistory);
+  }
+
+  listSchedules(): Observable<readonly Schedule[]> {
+    return this.call('schedules_list', parseSchedules);
+  }
+
+  setScheduleEnabled(name: string, enabled: boolean): Observable<readonly Schedule[]> {
+    return this.call('schedules_set_enabled', parseSchedules, { name, enabled });
   }
 
   getSettings(): Observable<Settings> {

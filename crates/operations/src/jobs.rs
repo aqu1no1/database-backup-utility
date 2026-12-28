@@ -219,7 +219,7 @@ fn lock_error(error: &std::io::Error) -> OperationError {
 
 #[cfg(test)]
 mod tests {
-    use database_backup_history::{DATABASE_FILE, JobKind, JobOrigin, JobRecord, JobStatus};
+    use database_backup_history::{DATABASE_FILE, JobKind, JobRecord, JobStatus};
     use tempfile::TempDir;
 
     use super::*;
@@ -242,8 +242,8 @@ mod tests {
         fn enqueue(&self) -> Job {
             let new = NewJob {
                 kind: JobKind::Backup,
-                origin: JobOrigin::Desktop,
                 connection: "prod",
+                schedule: None,
             };
             Job::enqueue(&self.path, &new, Cancellation::new()).unwrap()
         }

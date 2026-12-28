@@ -169,6 +169,15 @@ dbu restore "$BACKUP" --to ./app_copia.db
 sqlite3 app_copia.db "SELECT count(*) FROM pedidos"   # 2
 ```
 
+### Agendar
+
+```bash
+dbu schedule add noite prod --at 02:30
+dbu schedule install
+```
+
+Detalhes, credenciais e outros sistemas em [`agendamento.md`](agendamento.md).
+
 ### Histórico e limpeza
 
 ```bash

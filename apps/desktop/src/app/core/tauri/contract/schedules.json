@@ -1,0 +1,34 @@
+[
+  {
+    "name": "noite",
+    "connection": "prod",
+    "time": "02:30",
+    "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri"
+    ],
+    "timezone": "America/Sao_Paulo",
+    "enabled": true,
+    "nextRunAt": "2026-12-01T05:30:00Z",
+    "lastRun": {
+      "status": "failed",
+      "at": "2026-11-30T05:30:00Z",
+      "errorCode": "missed"
+    }
+  },
+  {
+    "name": "semanal",
+    "connection": "prod",
+    "time": "02:30",
+    "days": [
+      "sun"
+    ],
+    "timezone": "America/Sao_Paulo",
+    "enabled": false,
+    "nextRunAt": "2026-12-01T05:30:00Z",
+    "lastRun": null
+  }
+]

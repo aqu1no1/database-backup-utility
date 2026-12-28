@@ -1,4 +1,5 @@
 mod jobs;
+mod schedules;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -12,7 +13,8 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
-pub use jobs::{JobKind, JobOrigin, JobRecord, JobStatus, NewJob};
+pub use jobs::{JobKind, JobRecord, JobStatus, NewJob};
+pub use schedules::{MISSED, Schedule};
 
 pub const DATA_DIR_ENV: &str = "DBU_DATA_DIR";
 pub const DATABASE_FILE: &str = "history.sqlite3";
@@ -30,6 +32,7 @@ const MIGRATIONS: &[M<'static>] = &[
     M::up(include_str!("../migrations/0008_settings.sql")),
     M::up(include_str!("../migrations/0009_desktop_profiles.sql")),
     M::up(include_str!("../migrations/0010_jobs.sql")),
+    M::up(include_str!("../migrations/0011_schedules.sql")),
 ];
 
 pub const MAX_PROFILE_NAME_BYTES: usize = 64;
@@ -58,6 +61,8 @@ pub enum HistoryError {
     FinishWithRunning,
     #[error("o perfil {0} já existe")]
     ProfileExists(String),
+    #[error("o agendamento {0} já existe")]
+    ScheduleExists(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

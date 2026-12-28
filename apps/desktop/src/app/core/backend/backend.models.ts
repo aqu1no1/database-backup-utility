@@ -240,6 +240,29 @@ export interface HistoryItem {
   readonly errorCode: ErrorCode | null;
 }
 
+export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+export const RUN_STATUSES = ['queued', 'running', 'succeeded', 'failed', 'canceled'] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
+
+export interface ScheduleRun {
+  readonly status: RunStatus;
+  readonly at: string;
+  readonly errorCode: string | null;
+}
+
+export interface Schedule {
+  readonly name: string;
+  readonly connection: string;
+  readonly time: string;
+  readonly days: readonly Weekday[];
+  readonly timezone: string;
+  readonly enabled: boolean;
+  readonly nextRunAt: string;
+  readonly lastRun: ScheduleRun | null;
+}
+
 export type ToolRunner = 'native' | 'docker';
 
 export interface Settings {

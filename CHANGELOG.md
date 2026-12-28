@@ -12,6 +12,7 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 <!-- Ao concluir uma funcionalidade relevante, registre-a aqui usando:
 ### Added
+- Agendamento de backups com o desktop fechado: `dbu schedule add|list|pause|resume|remove|runs`, com horário, dias, fuso e janela de atraso. `dbu schedule install` cria o timer do systemd no Linux; cron, launchd e Agendador de Tarefas estão em `docs/agendamento.md`. O desktop lista os agendamentos e permite pausar.
 - Mensagem da mudança validada.
 
 Para publicar, mova as entradas para uma nova seção com data real:

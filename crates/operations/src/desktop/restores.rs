@@ -487,8 +487,7 @@ mod tests {
     use std::sync::Mutex;
 
     use database_backup_history::{
-        DATABASE_FILE, JobKind, JobOrigin, JobStatus, NewArtifact, NewConnection, NewJob,
-        SqliteProfile,
+        DATABASE_FILE, JobKind, JobStatus, NewArtifact, NewConnection, NewJob, SqliteProfile,
     };
     use database_backup_storage::sha256_file;
     use rusqlite::Connection;
@@ -600,8 +599,8 @@ mod tests {
             let job = enqueue(
                 self.history.clone(),
                 JobKind::Restore,
-                JobOrigin::Desktop,
                 "local".to_owned(),
+                None,
                 cancellation,
             )
             .await?;
@@ -794,8 +793,8 @@ mod tests {
         let scenario = Scenario::new().await;
         let new = NewJob {
             kind: JobKind::Backup,
-            origin: JobOrigin::Schedule,
             connection: "local",
+            schedule: Some("noite"),
         };
         let mut backup = Job::enqueue(&scenario.history, &new, Cancellation::new()).unwrap();
         backup.admit(&file_key(&scenario.origin)).await.unwrap();

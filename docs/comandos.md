@@ -40,10 +40,15 @@ cargo run -p database-backup-cli -- connection list --json
 cargo run -p database-backup-cli -- backup run --profile dev
 cargo run -p database-backup-cli -- restore run --file <arquivo.dump> --profile dev --target-database my_database_copy
 cargo run -p database-backup-cli -- connection remove dev -y
+cargo run -p database-backup-cli -- schedule add noite dev --at 02:30
+cargo run -p database-backup-cli -- schedule list
+cargo run -p database-backup-cli -- schedule run
 ```
 
 Perfis (`connection add/list/remove`) guardam a conexão sem a senha, só o caminho do
 `--password-file`; com `--save-password`, a senha vai para o keychain do sistema. Veja [`configuracao.md`](configuracao.md#perfis-de-conexão).
+
+Agendamentos (`schedule`) rodam com o desktop fechado. Veja [`agendamento.md`](agendamento.md).
 
 `--engine` vale `postgres` (padrão), `mysql`, `mariadb`, `mongodb` ou `sqlite`. Com `sqlite` não há servidor nem senha: `--source`
 (backup) e `--target` (restore) indicam os arquivos, e as opções de conexão do PostgreSQL são recusadas.

@@ -1404,6 +1404,8 @@ dependencies = [
  "database-backup-core",
  "database-backup-history",
  "database-backup-storage",
+ "directories",
+ "jiff",
  "keyring-core",
  "rusqlite",
  "serde",

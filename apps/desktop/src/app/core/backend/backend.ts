@@ -11,6 +11,7 @@ import {
   NewConnection,
   RestoreRequest,
   RestoreUpdate,
+  Schedule,
   Settings,
   Verification,
 } from './backend.models';
@@ -37,6 +38,8 @@ export interface Backend {
   generateKey(path: string): Observable<string>;
   publicKeys(path: string): Observable<readonly string[]>;
   listHistory(): Observable<readonly HistoryItem[]>;
+  listSchedules(): Observable<readonly Schedule[]>;
+  setScheduleEnabled(name: string, enabled: boolean): Observable<readonly Schedule[]>;
   getSettings(): Observable<Settings>;
   saveSettings(settings: Settings): Observable<Settings>;
 }

@@ -56,7 +56,8 @@ reiniciar), o executor das ferramentas e a pasta padrão de backups.
 ## Limites atuais
 
 - Uma operação por vez. Fechar o app interrompe o que estiver em andamento.
-- Agendamentos é só uma prévia; nada é agendado.
+- Agendamentos mostra a próxima execução e o último resultado e permite pausar. Criar, remover e instalar
+  é pela CLI (ver [agendamento](agendamento.md)).
 - Conexões SQLite criadas no app ainda não aparecem no `dbu connection list`.
 - O restore mostra as etapas, mas não uma porcentagem.
 - Sem atualização automática: instale o `.deb` da versão nova por cima.
