@@ -24,6 +24,9 @@ O workflow manual rejeita releases sem seção publicada e sem mudanças reais. 
 - Agendamento de backups com o desktop fechado: `dbu schedule add|list|pause|resume|remove|runs`, com horário, dias, fuso e janela de atraso. `dbu schedule install` cria o timer do systemd no Linux; cron, launchd e Agendador de Tarefas estão em `docs/agendamento.md`. O desktop lista os agendamentos e permite pausar.
 - Fila de jobs no desktop: até dois backups ou restaurações ao mesmo tempo e só um por banco. O excedente espera como "Na fila" e pode ser cancelado antes de começar. Antes, uma segunda operação era recusada.
 
+### Fixed
+- Cancelar um backup ou restore logo no início, com o runner Docker, podia deixar o container rodando.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{ExitStatus, Stdio};
+use std::process::{ExitStatus, Output, Stdio};
 use std::time::Duration;
 
 use tempfile::TempDir;
@@ -189,11 +189,10 @@ impl ToolProcess {
                 let removed = Command::new(&self.docker)
                     .args(["rm", "--force", name])
                     .stdin(Stdio::null())
-                    .stdout(Stdio::null())
                     .stderr(Stdio::null())
-                    .status()
+                    .output()
                     .await
-                    .is_ok_and(|status| status.success());
+                    .is_ok_and(|output| confirms_removal(&output, name));
                 if removed || attempt + 1 == REMOVE_ATTEMPTS {
                     break;
                 }
@@ -218,6 +217,10 @@ impl Drop for ToolProcess {
                 .spawn();
         }
     }
+}
+
+fn confirms_removal(output: &Output, name: &str) -> bool {
+    output.status.success() && String::from_utf8_lossy(&output.stdout).trim() == name
 }
 
 pub(crate) async fn docker_available(docker: &Path) -> bool {
@@ -327,5 +330,38 @@ mod tests {
     fn stderr_tail_is_bounded() {
         let big = vec![b'x'; STDERR_LIMIT * 3];
         assert_eq!(tail(&big).len(), STDERR_LIMIT);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn cancel_waits_for_a_container_that_did_not_exist_yet() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = TempDir::new().unwrap();
+        let docker = dir.path().join("docker");
+        let calls = dir.path().join("calls");
+        let script = format!(
+            "#!/bin/sh\necho x >> '{0}'\nif [ \"$(wc -l < '{0}')\" -ge 2 ]; then echo \"$3\"; fi\n",
+            calls.display()
+        );
+        std::fs::write(&docker, script).unwrap();
+        std::fs::set_permissions(&docker, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let mut command = Command::new("sleep");
+        command.arg("30");
+
+        let process = ToolProcess::spawn(Launch {
+            tool: "pg_dump",
+            command,
+            stdin: Stdio::null(),
+            capture_stdout: false,
+            container: Some("dbu-pg-teste".to_owned()),
+            docker,
+            redact: Vec::new(),
+            secrets: TempDir::new().unwrap(),
+        })
+        .unwrap();
+        process.cancel().await;
+
+        assert_eq!(std::fs::read_to_string(&calls).unwrap().lines().count(), 2);
     }
 }
