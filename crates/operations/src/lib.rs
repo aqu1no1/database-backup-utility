@@ -6,6 +6,7 @@ mod progress;
 pub mod archive;
 pub mod connection;
 pub mod desktop;
+pub mod jobs;
 pub mod keychain;
 pub mod mongo;
 pub mod mysql;

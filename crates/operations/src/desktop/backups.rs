@@ -1,10 +1,13 @@
+use std::collections::HashMap;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use database_backup_adapters::postgres::RunnerChoice;
 use database_backup_core::{CredentialStore, DatabaseEngine, Password, SecretSource};
-use database_backup_history::{BackupSummary, History, is_valid_profile_name};
+use database_backup_history::{
+    BackupSummary, History, JobKind, JobOrigin, NewJob, is_valid_profile_name,
+};
 use database_backup_storage::{
     Compression, Encoding, Identities, Recipients, StorageError, StoredArtifact,
     check_restore_source, generate_identity, read_metadata,
@@ -15,6 +18,7 @@ use super::connections::{blocking, not_found, stored_config, stored_password};
 use super::{BridgeError, HISTORY_LIMIT, OperationStatus, backup_item, settings};
 use crate::archive::{detect_engine, verify_checksum};
 use crate::connection::ServerConfig;
+use crate::jobs::{Job, JobState, file_key, server_key};
 use crate::sealing::open_backup;
 use crate::verification::structure;
 use crate::{
@@ -32,12 +36,15 @@ pub struct BackupRequest {
     pub recipients_file: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum BackupEvent {
+    Job { id: String, state: &'static str },
     Stage { stage: &'static str },
     Bytes { written: u64 },
 }
+
+pub type BackupSink = Arc<dyn Fn(BackupEvent) + Send + Sync>;
 
 impl From<Progress> for BackupEvent {
     fn from(progress: Progress) -> Self {
@@ -90,27 +97,23 @@ pub struct Verification {
 }
 
 #[derive(Debug, Default)]
-pub struct Running(Mutex<Option<Cancellation>>);
+pub struct Running(Mutex<HashMap<String, Cancellation>>);
 
 impl Running {
-    pub fn begin(&self) -> Result<RunningGuard<'_>, BridgeError> {
-        let mut slot = self.0.lock().map_err(|_| BridgeError::internal())?;
-        if slot.is_some() {
-            return Err(BridgeError::invalid("operation").with_param("reason", "busy"));
-        }
-        let cancellation = Cancellation::new();
-        *slot = Some(cancellation.clone());
+    pub fn track(&self, job: &Job) -> Result<RunningGuard<'_>, BridgeError> {
+        let mut jobs = self.0.lock().map_err(|_| BridgeError::internal())?;
+        jobs.insert(job.id().to_owned(), job.cancellation());
         Ok(RunningGuard {
             running: self,
-            cancellation,
+            id: job.id().to_owned(),
         })
     }
 
-    pub fn cancel(&self) -> bool {
-        let Ok(slot) = self.0.lock() else {
+    pub fn cancel(&self, id: &str) -> bool {
+        let Ok(jobs) = self.0.lock() else {
             return false;
         };
-        let Some(cancellation) = slot.as_ref() else {
+        let Some(cancellation) = jobs.get(id) else {
             return false;
         };
         cancellation.cancel();
@@ -120,20 +123,13 @@ impl Running {
 
 pub struct RunningGuard<'a> {
     running: &'a Running,
-    cancellation: Cancellation,
-}
-
-impl RunningGuard<'_> {
-    #[must_use]
-    pub fn cancellation(&self) -> Cancellation {
-        self.cancellation.clone()
-    }
+    id: String,
 }
 
 impl Drop for RunningGuard<'_> {
     fn drop(&mut self) {
-        if let Ok(mut slot) = self.running.0.lock() {
-            *slot = None;
+        if let Ok(mut jobs) = self.running.0.lock() {
+            jobs.remove(&self.id);
         }
     }
 }
@@ -149,23 +145,62 @@ enum Source {
 
 struct Prepared {
     source: Source,
+    database_key: String,
     output_dir: PathBuf,
     runner: RunnerChoice,
 }
 
-pub async fn start<K>(
+pub async fn enqueue(
     history_path: PathBuf,
+    kind: JobKind,
+    origin: JobOrigin,
+    connection: String,
+    cancellation: Cancellation,
+) -> Result<Job, BridgeError> {
+    if !is_valid_profile_name(&connection) {
+        return Err(BridgeError::invalid("connection"));
+    }
+    blocking(move || {
+        let new = NewJob {
+            kind,
+            origin,
+            connection: &connection,
+        };
+        Job::enqueue(&history_path, &new, cancellation).map_err(bridge)
+    })
+    .await
+}
+
+pub async fn start<K>(
+    mut job: Job,
     keychain: K,
     request: BackupRequest,
-    cancellation: Cancellation,
-    progress: Arc<dyn ProgressSink>,
+    progress: BackupSink,
 ) -> Result<BackupResult, BridgeError>
 where
     K: CredentialStore + Send + 'static,
 {
-    if !is_valid_profile_name(&request.connection) {
-        return Err(BridgeError::invalid("connection"));
-    }
+    let result = execute(&mut job, keychain, request, progress).await;
+    finish_job(job, result).await
+}
+
+async fn execute<K>(
+    job: &mut Job,
+    keychain: K,
+    request: BackupRequest,
+    progress: BackupSink,
+) -> Result<BackupResult, BridgeError>
+where
+    K: CredentialStore + Send + 'static,
+{
+    let notify = |id: &str, state: JobState| {
+        progress(BackupEvent::Job {
+            id: id.to_owned(),
+            state: state.as_str(),
+        });
+    };
+    notify(job.id(), JobState::Queued);
+    let history_path = job.history_path().to_owned();
     let name = request.connection.clone();
     let prepared = blocking(move || prepare(&history_path, &keychain, &name)).await?;
     let engine = match &prepared.source {
@@ -173,7 +208,29 @@ where
         Source::Server { config, .. } => config.engine(),
     };
     let encoding = encoding(engine, &request)?;
-    on_blocking_runtime(move || run(prepared, encoding, cancellation, progress)).await
+    job.admit(&prepared.database_key).await.map_err(bridge)?;
+    notify(job.id(), JobState::Running);
+    let cancellation = job.cancellation();
+    let sink: Arc<dyn ProgressSink> =
+        Arc::new(move |update: Progress| progress(BackupEvent::from(update)));
+    on_blocking_runtime(move || run(prepared, encoding, cancellation, sink)).await
+}
+
+pub(super) async fn finish_job<T>(
+    job: Job,
+    result: Result<T, BridgeError>,
+) -> Result<T, BridgeError>
+where
+    T: Send + 'static,
+{
+    blocking(move || {
+        let code = result.as_ref().err().map(BridgeError::code);
+        if let Err(error) = job.finish(code) {
+            tracing::warn!(%error, "falha ao registrar o fim do job");
+        }
+        result
+    })
+    .await
 }
 
 pub async fn artifacts(
@@ -263,6 +320,7 @@ fn prepare(
     let runner = settings.runner.choice();
     if let Some(file) = history.get_sqlite_profile(name)? {
         return Ok(Prepared {
+            database_key: file_key(Path::new(&file.path)),
             source: Source::File(PathBuf::from(file.path)),
             output_dir,
             runner,
@@ -279,6 +337,7 @@ fn prepare(
     }
     .secret_ref();
     Ok(Prepared {
+        database_key: server_key(&profile.host, profile.port, &profile.database_name),
         source: Source::Server {
             config,
             password,
@@ -319,6 +378,7 @@ async fn run(
         source,
         output_dir,
         runner,
+        ..
     } = prepared;
     let output_dir = Some(output_dir);
     let sink = progress.as_ref();
@@ -522,7 +582,7 @@ pub(super) fn bridge(error: OperationError) -> BridgeError {
 #[cfg(test)]
 mod tests {
     use database_backup_history::{
-        ConnectionProfile, DATABASE_FILE, ExecutionStatus, NewArtifact, NewConnection,
+        ConnectionProfile, DATABASE_FILE, ExecutionStatus, JobStatus, NewArtifact, NewConnection,
     };
     use serde_json::Value;
     use tempfile::TempDir;
@@ -585,6 +645,14 @@ mod tests {
     #[test]
     fn responses_and_progress_events_match_the_angular_contract() {
         let events = [
+            BackupEvent::Job {
+                id: "job-1".to_owned(),
+                state: JobState::Queued.as_str(),
+            },
+            BackupEvent::Job {
+                id: "job-1".to_owned(),
+                state: JobState::Running.as_str(),
+            },
             BackupEvent::from(Progress::Stage(Stage::Dump)),
             BackupEvent::from(Progress::BytesWritten(1_048_576)),
         ];
@@ -639,21 +707,62 @@ mod tests {
         assert_eq!(json_of(&artifacts), fixture("artifacts.json"));
     }
 
-    #[test]
-    fn only_one_operation_runs_at_a_time_and_cancel_reaches_it() {
+    #[tokio::test]
+    async fn cancel_reaches_only_the_chosen_job_while_it_exists() {
+        let dir = TempDir::new().unwrap();
         let running = Running::default();
-        assert!(!running.cancel());
+        let mut jobs = Vec::new();
+        for _ in 0..2 {
+            let job = enqueue(
+                dir.path().join(DATABASE_FILE),
+                JobKind::Backup,
+                JobOrigin::Desktop,
+                "prod".to_owned(),
+                Cancellation::new(),
+            )
+            .await
+            .unwrap();
+            jobs.push(job);
+        }
+        let first = running.track(&jobs[0]).unwrap();
+        let _second = running.track(&jobs[1]).unwrap();
 
-        let guard = running.begin().unwrap();
-        let Err(busy) = running.begin() else {
-            panic!("a segunda operação deveria ser recusada");
-        };
-        assert_eq!(json_of(&busy)["params"]["reason"], "busy");
-        assert!(running.cancel());
-        assert!(guard.cancellation().is_canceled());
+        assert!(!running.cancel("outro"));
+        assert!(running.cancel(jobs[0].id()));
+        assert!(jobs[0].cancellation().is_canceled());
+        assert!(!jobs[1].cancellation().is_canceled());
 
-        drop(guard);
-        assert!(running.begin().is_ok());
+        drop(first);
+        assert!(!running.cancel(jobs[0].id()));
+    }
+
+    #[tokio::test]
+    async fn a_backup_that_fails_before_the_dump_is_recorded_in_the_job() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join(DATABASE_FILE);
+        let job = enqueue(
+            path.clone(),
+            JobKind::Backup,
+            JobOrigin::Desktop,
+            "prod".to_owned(),
+            Cancellation::new(),
+        )
+        .await
+        .unwrap();
+
+        let error = start(
+            job,
+            crate::keychain::Keychain::system(),
+            request(&[], None),
+            Arc::new(|_| {}),
+        )
+        .await
+        .unwrap_err();
+
+        assert_eq!(json_of(&error)["params"]["reason"], "missing");
+        let jobs = History::open(&path).unwrap().list_jobs(10).unwrap();
+        assert_eq!(jobs[0].status, JobStatus::Failed);
+        assert_eq!(jobs[0].error_code.as_deref(), Some("invalid_input"));
     }
 
     #[test]

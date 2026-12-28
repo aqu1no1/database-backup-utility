@@ -53,15 +53,17 @@ export class MockBackend implements Backend {
   history: readonly HistoryItem[] = MOCK_HISTORY;
   artifacts: Record<string, readonly Artifact[]> = { ...MOCK_ARTIFACTS };
   pauseBackups = false;
+  queueBackups = false;
   readonly backups: BackupRequest[] = [];
 
   pauseRestores = false;
+  queueRestores = false;
   readonly restores: RestoreRequest[] = [];
 
   private readonly restoreGate = new Subject<'cancel'>();
-  private restoreRunning = false;
+  private restoreJob: string | null = null;
   private readonly backupGate = new Subject<'resume' | 'cancel'>();
-  private backupRunning = false;
+  private backupJob: string | null = null;
 
   private settings = MOCK_SETTINGS;
   private readonly failures = new Map<keyof Backend, ErrorCode>();
@@ -137,15 +139,21 @@ export class MockBackend implements Backend {
   startBackup(request: BackupRequest): Observable<BackupUpdate> {
     return defer(() => {
       this.backups.push(request);
-      this.backupRunning = true;
+      const job = `job_BKP${this.backups.length}`;
+      this.backupJob = job;
       const code = this.failures.get('startBackup');
       const connection = this.connections.find(({ name }) => name === request.connection);
       const encrypted = request.recipients.length > 0 || request.recipientsFile !== null;
       const compressed = request.compress && connection?.engine !== 'postgresql';
-      const head: BackupUpdate[] = [
+      const started: BackupUpdate[] = [
+        { kind: 'job', id: job, state: 'running' },
         { kind: 'stage', stage: 'connection_validated' },
         { kind: 'stage', stage: 'dump' },
         { kind: 'bytes', written: 1_048_576 },
+      ];
+      const head: BackupUpdate[] = [
+        { kind: 'job', id: job, state: 'queued' },
+        ...(this.queueBackups ? [] : started),
       ];
       const tail: BackupUpdate[] = [
         { kind: 'bytes', written: 52_428_800 },
@@ -164,7 +172,7 @@ export class MockBackend implements Backend {
         encrypted,
         errorCode: null,
       };
-      const gate = this.pauseBackups
+      const gate = this.pauseBackups || this.queueBackups
         ? this.backupGate.pipe(
             take(1),
             switchMap((signal) =>
@@ -181,6 +189,7 @@ export class MockBackend implements Backend {
           [request.connection]: [artifact, ...(this.artifacts[request.connection] ?? [])],
         };
         return from([
+          ...(this.queueBackups ? started : []),
           ...tail,
           {
             kind: 'done',
@@ -199,7 +208,7 @@ export class MockBackend implements Backend {
         concatMap((update) =>
           this.latencyMs > 0 ? timer(this.latencyMs).pipe(map(() => update)) : of(update),
         ),
-        finalize(() => (this.backupRunning = false)),
+        finalize(() => (this.backupJob = null)),
       );
     });
   }
@@ -208,11 +217,13 @@ export class MockBackend implements Backend {
     this.backupGate.next('resume');
   }
 
-  cancelBackup(): Observable<boolean> {
+  cancelBackup(job: string): Observable<boolean> {
     return this.respond('cancelBackup', () => {
-      const running = this.backupRunning;
+      if (this.backupJob !== job) {
+        return false;
+      }
       this.backupGate.next('cancel');
-      return running;
+      return true;
     });
   }
 
@@ -251,7 +262,8 @@ export class MockBackend implements Backend {
   startRestore(request: RestoreRequest): Observable<RestoreUpdate> {
     return defer(() => {
       this.restores.push(request);
-      this.restoreRunning = true;
+      const job = `job_RST${this.restores.length}`;
+      this.restoreJob = job;
       const code = this.failures.get('startRestore');
       const connection = this.connections.find(({ name }) => name === request.connection);
       const origin =
@@ -265,10 +277,15 @@ export class MockBackend implements Backend {
           ? new AppError('invalid_input', { field: 'target', reason: 'exists' })
           : null;
       const separator = connection?.engine === 'sqlite' ? '.previous-' : '__previous_';
-      const head: RestoreUpdate[] = [
+      const started: RestoreUpdate[] = [
+        { kind: 'job', id: job, state: 'running' },
         { kind: 'stage', stage: 'opening' },
         { kind: 'stage', stage: 'preparing' },
         { kind: 'stage', stage: 'restoring' },
+      ];
+      const head: RestoreUpdate[] = [
+        { kind: 'job', id: job, state: 'queued' },
+        ...(this.queueRestores ? [] : started),
       ];
       const done: RestoreUpdate = {
         kind: 'done',
@@ -281,7 +298,7 @@ export class MockBackend implements Backend {
           durationMs: 8_400,
         },
       };
-      const finish: Observable<RestoreUpdate> = this.pauseRestores
+      const finish: Observable<RestoreUpdate> = this.pauseRestores || this.queueRestores
         ? this.restoreGate.pipe(
             take(1),
             switchMap(() => throwError(() => new AppError('cancelled'))),
@@ -293,16 +310,18 @@ export class MockBackend implements Backend {
         concatMap((update) =>
           this.latencyMs > 0 ? timer(this.latencyMs).pipe(map(() => update)) : of(update),
         ),
-        finalize(() => (this.restoreRunning = false)),
+        finalize(() => (this.restoreJob = null)),
       );
     });
   }
 
-  cancelRestore(): Observable<boolean> {
+  cancelRestore(job: string): Observable<boolean> {
     return this.respond('cancelRestore', () => {
-      const running = this.restoreRunning;
+      if (this.restoreJob !== job) {
+        return false;
+      }
       this.restoreGate.next('cancel');
-      return running;
+      return true;
     });
   }
 

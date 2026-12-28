@@ -1,12 +1,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use database_backup_history::History;
+use database_backup_history::{History, JobKind, JobOrigin};
+use database_backup_operations::Cancellation;
 use database_backup_operations::desktop::{
     self, BridgeError, HISTORY_LIMIT, HistoryItem, Settings, backups, connections, restores,
 };
 use database_backup_operations::keychain::Keychain;
-use database_backup_operations::{Progress, ProgressSink};
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -81,24 +81,24 @@ pub async fn backup_start(
     on_event: Channel<backups::BackupEvent>,
     running: State<'_, backups::Running>,
 ) -> Result<backups::BackupResult, BridgeError> {
-    let guard = running.begin()?;
-    let sink: Arc<dyn ProgressSink> = Arc::new(move |progress: Progress| {
-        let _ = on_event.send(backups::BackupEvent::from(progress));
-    });
-    let path = history_path()?;
-    backups::start(
-        path,
-        Keychain::system(),
-        request,
-        guard.cancellation(),
-        sink,
+    let job = backups::enqueue(
+        history_path()?,
+        JobKind::Backup,
+        JobOrigin::Desktop,
+        request.connection.clone(),
+        Cancellation::new(),
     )
-    .await
+    .await?;
+    let _guard = running.track(&job)?;
+    let sink: backups::BackupSink = Arc::new(move |event| {
+        let _ = on_event.send(event);
+    });
+    backups::start(job, Keychain::system(), request, sink).await
 }
 
 #[tauri::command]
-pub fn backup_cancel(running: State<'_, backups::Running>) -> bool {
-    running.cancel()
+pub fn backup_cancel(job: String, running: State<'_, backups::Running>) -> bool {
+    running.cancel(&job)
 }
 
 #[tauri::command]
@@ -124,24 +124,24 @@ pub async fn restore_start(
     on_event: Channel<restores::RestoreEvent>,
     running: State<'_, backups::Running>,
 ) -> Result<restores::RestoreResult, BridgeError> {
-    let guard = running.begin()?;
+    let job = backups::enqueue(
+        history_path()?,
+        JobKind::Restore,
+        JobOrigin::Desktop,
+        request.connection.clone(),
+        Cancellation::new(),
+    )
+    .await?;
+    let _guard = running.track(&job)?;
     let sink: restores::RestoreSink = Arc::new(move |event| {
         let _ = on_event.send(event);
     });
-    let path = history_path()?;
-    restores::start(
-        path,
-        Keychain::system(),
-        request,
-        guard.cancellation(),
-        sink,
-    )
-    .await
+    restores::start(job, Keychain::system(), request, sink).await
 }
 
 #[tauri::command]
-pub fn restore_cancel(running: State<'_, backups::Running>) -> bool {
-    running.cancel()
+pub fn restore_cancel(job: String, running: State<'_, backups::Running>) -> bool {
+    running.cancel(&job)
 }
 
 #[tauri::command]

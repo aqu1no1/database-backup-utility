@@ -1,3 +1,5 @@
+mod jobs;
+
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -9,6 +11,8 @@ use thiserror::Error;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
+
+pub use jobs::{JobKind, JobOrigin, JobRecord, JobStatus, NewJob};
 
 pub const DATA_DIR_ENV: &str = "DBU_DATA_DIR";
 pub const DATABASE_FILE: &str = "history.sqlite3";
@@ -25,6 +29,7 @@ const MIGRATIONS: &[M<'static>] = &[
     M::up(include_str!("../migrations/0007_profile_keyring.sql")),
     M::up(include_str!("../migrations/0008_settings.sql")),
     M::up(include_str!("../migrations/0009_desktop_profiles.sql")),
+    M::up(include_str!("../migrations/0010_jobs.sql")),
 ];
 
 pub const MAX_PROFILE_NAME_BYTES: usize = 64;

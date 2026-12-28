@@ -239,3 +239,24 @@ flowchart LR
 
 Antes de operar em produção: implementar autenticação segura, erros sanitizados, consistência,
 verificação de integridade, confirmação de restore destrutivo, limites de recursos e testes reais.
+
+## Fila de jobs
+
+`crates/operations/src/jobs.rs` controla os backups e restaurações iniciados pelo desktop ou por um
+agendamento. Os comandos manuais da CLI não passam por ela.
+
+- **Limites:** dois jobs ao mesmo tempo no total e um por banco. A chave é `host:porta/banco` (com
+  `localhost` e endereços de loopback iguais) ou o caminho resolvido do arquivo SQLite. No restore, vale
+  o banco de destino.
+- **Entre processos:** cada vaga e cada banco é um arquivo em `locks/`, na pasta de dados, com um lock
+  exclusivo do sistema operacional (`File::try_lock`). O desktop e a CLI agendada respeitam o mesmo
+  limite, sem serviço em segundo plano. Se o processo morrer, o sistema solta os locks.
+- **Espera:** quem está na fila tenta de novo a cada 250 ms. A ordem de chegada não é garantida.
+- **Estados** na tabela `jobs`: `queued`, `running`, `succeeded`, `failed` e `canceled`. Cada job mantém
+  o próprio lock enquanto existe. Ao entrar um job novo, os ativos sem dono viram `failed` com o código
+  `interrupted`.
+- **Cancelamento:** na fila, o job termina sem ocupar vaga. Em andamento, usa o mesmo caminho da CLI:
+  encerra o processo ou container e apaga a saída parcial.
+- **Sem retomada:** um dump lógico interrompido não continua de onde parou. O próximo começa do zero.
+- **Limite conhecido:** nomes diferentes do mesmo servidor (DNS e IP, por exemplo) contam como bancos
+  diferentes.

@@ -165,21 +165,15 @@
           <app-status-badge class="self-start" tone="danger">{{
             t('backups.failed.heading')
           }}</app-status-badge>
-          <app-error-alert
-            [title]="t('backups.failed.text')"
-            [error]="failure()"
-            [note]="busyElsewhere() ? t('backups.progress.busy') : ''"
-          />
+          <app-error-alert [title]="t('backups.failed.text')" [error]="failure()" />
           @if (stage(); as current) {
             <span class="font-mono text-[13px] text-fg-muted">{{
               t('backups.failed.stage', { stage: t(stageKey(current)) })
             }}</span>
           }
-          @if (!busyElsewhere()) {
-            <app-note [title]="t('backups.failed.partialTitle')">{{
-              t('backups.failed.partialText')
-            }}</app-note>
-          }
+          <app-note [title]="t('backups.failed.partialTitle')">{{
+            t('backups.failed.partialText')
+          }}</app-note>
         </section>
         <div class="flex flex-wrap gap-3">
           <button appButton="primary" type="button" (click)="edit()">
@@ -226,9 +220,13 @@
           <app-status-badge
             class="self-start"
             role="status"
-            [tone]="finished ? 'success' : 'running'"
+            [tone]="finished ? 'success' : queued() ? 'warning' : 'running'"
             >{{
-              finished ? t('backups.progress.done') : t('backups.progress.running')
+              finished
+                ? t('backups.progress.done')
+                : queued()
+                  ? t('operations.queue.status')
+                  : t('backups.progress.running')
             }}</app-status-badge
           >
           <app-progress
@@ -257,7 +255,7 @@
           </ol>
           @if (!finished) {
             <p class="m-0 text-[13px] leading-normal text-fg-subtle">
-              {{ t('backups.progress.streamNote') }}
+              {{ queued() ? t('operations.queue.note') : t('backups.progress.streamNote') }}
             </p>
           }
           @if (cancelError(); as error) {
@@ -282,7 +280,7 @@
             <button
               appButton="secondary"
               type="button"
-              [disabled]="cancelling()"
+              [disabled]="cancelling() || !job()"
               (click)="cancel()"
             >
               {{ t('backups.progress.cancel') }}

@@ -149,12 +149,12 @@ Não há AppImage: para gerá-lo, o empacotador do Tauri baixa o `linuxdeploy-pl
 | `connections_remove` | `removeConnection()` | Remove o perfil e, se a senha estava no keychain, apaga a senha |
 | `engines_capabilities` | `listCapabilities()` | A matriz de `DatabaseEngine::capabilities` (operação e suporte) |
 | `artifacts_list` | `listArtifacts()` | Backups de uma conexão salva (mesmo SGBD, banco, host e porta), com status e as marcas de comprimido e criptografado lidas do manifesto |
-| `backup_start` | `startBackup()` | Backup full a partir da conexão salva, com a senha do keychain, o executor e a pasta das Configurações (`<pasta>/<conexão>/`), zstd e destinatários age opcionais; etapa e bytes gravados chegam por um `Channel` (`{ kind: 'stage' \| 'bytes' }`) |
-| `backup_cancel` | `cancelBackup()` | Cancela a operação em andamento; a saída parcial é apagada e nada é publicado |
+| `backup_start` | `startBackup()` | Backup full a partir da conexão salva, com a senha do keychain, o executor e a pasta das Configurações (`<pasta>/<conexão>/`), zstd e destinatários age opcionais; o ID do job, o estado na fila, a etapa e os bytes gravados chegam por um `Channel` (`{ kind: 'job' \| 'stage' \| 'bytes' }`) |
+| `backup_cancel` | `cancelBackup(job)` | Cancela o job informado, na fila ou em andamento; a saída parcial é apagada e nada é publicado |
 | `backup_verify` | `verifyBackup()` | Checksum, estrutura e manifesto, como o `dbu verify`; backup criptografado exige o caminho da chave privada |
 | `restore_check` | `checkRestore()` | Confere o backup antes do wizard avançar, sem mudar nada: arquivo, checksum, estrutura, SGBD da conexão e chave privada |
-| `restore_start` | `startRestore()` | Restaura um backup do histórico na conexão de origem. O destino é `{ kind: 'separate', target }` (banco ou arquivo novo) ou `{ kind: 'overwrite', confirmation }`; a etapa chega por um `Channel` (`{ kind: 'stage' }`) |
-| `restore_cancel` | `cancelRestore()` | Cancela a operação em andamento pelo mesmo caminho da CLI |
+| `restore_start` | `startRestore()` | Restaura um backup do histórico na conexão de origem. O destino é `{ kind: 'separate', target }` (banco ou arquivo novo) ou `{ kind: 'overwrite', confirmation }`; o job e a etapa chegam por um `Channel` (`{ kind: 'job' \| 'stage' }`) |
+| `restore_cancel` | `cancelRestore(job)` | Cancela o job informado, na fila ou em andamento, pelo mesmo caminho da CLI |
 | `keys_generate` | `generateKey()` | Gera uma chave age no caminho escolhido (0600, sem sobrescrever) e devolve só a pública |
 | `keys_public` | `publicKeys()` | Chave pública de um arquivo de chave privada |
 | `plugin:dialog\|save` | `chooseSaveFile()` | Diálogo nativo de salvar arquivo (onde gravar a chave privada) |
@@ -204,8 +204,9 @@ Não há AppImage: para gerá-lo, o empacotador do Tauri baixa o `linuxdeploy-pl
 | B4 Backup | `/backups/:id?connection=<nome>` | Dados do backup e a verificação; backup que falhou mostra o código e não oferece restauração |
 | K1 Chaves age | diálogo aberto pela B2 | Gera um par ou consulta a chave pública de um arquivo; a chave privada só aparece pelo caminho |
 
-- Uma operação por vez no desktop: `backup_start` com outra em andamento devolve `invalid_input` com
-  `params.reason = "busy"`. Fila e concorrência ficam para a DB-29.
+- Backups e restaurações passam pela fila de jobs (DB-29, ver [arquitetura](arquitetura.md#fila-de-jobs)):
+  até dois ao mesmo tempo e um por banco. Enquanto espera, a tela mostra "Na fila" e aceita o cancelamento.
+- Sair da tela não cancela o job. Ele segue até o fim e aparece no Histórico.
 - A abertura de backups comprimidos ou criptografados (`crates/operations/src/sealing.rs`) e a
   conferência de estrutura do verify (`crates/operations/src/verification.rs`) saíram da CLI para a
   crate compartilhada; a CLI usa os mesmos módulos, com os mesmos códigos de saída.

@@ -16,6 +16,10 @@
     "settings": "Configurações"
   },
   "operations": {
+    "queue": {
+      "status": "Na fila",
+      "note": "Até dois jobs rodam ao mesmo tempo, e só um por banco. Este começa sozinho quando houver vaga."
+    },
     "kind": {
       "backup": "Backup full",
       "restore": "Restauração"
@@ -340,8 +344,7 @@
       "cancelledText": "O arquivo temporário foi apagado e nenhum backup foi criado.",
       "viewBackup": "Ver backup verificado",
       "retry": "Tentar de novo",
-      "back": "Voltar aos backups",
-      "busy": "Já existe uma operação em andamento. Espere terminar ou cancele."
+      "back": "Voltar aos backups"
     },
     "failed": {
       "title": "Backup falhou",
@@ -473,7 +476,6 @@
       "overwriteFailed": "Confira o destino: se {{ name }} não estiver lá, a versão anterior está guardada como {{ previous }}.",
       "fileInUse": "Feche os programas que usam o arquivo antes de tentar de novo.",
       "definer": "O usuário da conexão não pode criar objetos com o DEFINER gravado neste backup.",
-      "busy": "Já existe uma operação em andamento. Espere terminar ou cancele.",
       "cancelledText": "A operação foi interrompida. O destino não foi alterado.",
       "history": "Ver no histórico",
       "retry": "Tentar de novo"

@@ -164,14 +164,14 @@ describe('TauriBackend', () => {
     expect(await firstValueFrom(tauri.verifyBackup('bkp-1', '/home/user/backup.key'))).toEqual(
       verification,
     );
-    expect(await firstValueFrom(tauri.cancelBackup())).toBe(true);
+    expect(await firstValueFrom(tauri.cancelBackup('job-1'))).toBe(true);
     expect(await firstValueFrom(tauri.generateKey('/home/user/backup.key'))).toBe('age1chave');
     expect(await firstValueFrom(tauri.publicKeys('/home/user/backup.key'))).toEqual(['age1chave']);
     expect(await firstValueFrom(tauri.chooseSaveFile())).toBe('/home/user/backup.key');
     expect(calls.map(({ command, args }) => [command, args])).toEqual([
       ['artifacts_list', { connection: 'prod' }],
       ['backup_verify', { id: 'bkp-1', identity: '/home/user/backup.key' }],
-      ['backup_cancel', undefined],
+      ['backup_cancel', { job: 'job-1' }],
       ['keys_generate', { path: '/home/user/backup.key' }],
       ['keys_public', { path: '/home/user/backup.key' }],
       ['plugin:dialog|save', { options: {} }],
@@ -207,7 +207,8 @@ describe('TauriBackend', () => {
       expect(updates).toEqual([...restoreEvents, { kind: 'done', result: restoreResult }]);
       expect(calls.at(-1)?.args?.['request']).toEqual(request);
     }
-    expect(await firstValueFrom(tauri.cancelRestore())).toBe(true);
+    expect(await firstValueFrom(tauri.cancelRestore('job-1'))).toBe(true);
+    expect(calls.at(-1)).toEqual({ command: 'restore_cancel', args: { job: 'job-1' } });
   });
 
   it('returns no file when the dialog is closed', async () => {

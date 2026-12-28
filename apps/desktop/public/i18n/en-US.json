@@ -16,6 +16,10 @@
     "settings": "Settings"
   },
   "operations": {
+    "queue": {
+      "status": "Queued",
+      "note": "Up to two jobs run at once, and only one per database. This one starts on its own when a slot is free."
+    },
     "kind": {
       "backup": "Full backup",
       "restore": "Restore"
@@ -340,8 +344,7 @@
       "cancelledText": "The temporary file was deleted and no backup was created.",
       "viewBackup": "View verified backup",
       "retry": "Try again",
-      "back": "Back to backups",
-      "busy": "Another operation is running. Wait for it to finish or cancel it."
+      "back": "Back to backups"
     },
     "failed": {
       "title": "Backup failed",
@@ -473,7 +476,6 @@
       "overwriteFailed": "Check the destination: if {{ name }} is not there, the previous version is kept as {{ previous }}.",
       "fileInUse": "Close the programs using the file before trying again.",
       "definer": "The connection user cannot create objects with the DEFINER stored in this backup.",
-      "busy": "Another operation is in progress. Wait for it to finish or cancel it.",
       "cancelledText": "The operation was interrupted. The destination was not changed.",
       "history": "View in history",
       "retry": "Try again"

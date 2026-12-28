@@ -1,7 +1,7 @@
 # Modelo do histórico interno
 
 Schema aplicado pelas migrations `crates/history/migrations/0001_initial.sql`, `0002_restores.sql`,
-`0003_restore_checksum_verified.sql`, `0004_restore_targets.sql`, `0005_profiles.sql`, `0006_mariadb.sql`, `0007_profile_keyring.sql`, `0008_settings.sql` e `0009_desktop_profiles.sql`. Datas em UTC no formato RFC 3339 e IDs UUID v7.
+`0003_restore_checksum_verified.sql`, `0004_restore_targets.sql`, `0005_profiles.sql`, `0006_mariadb.sql`, `0007_profile_keyring.sql`, `0008_settings.sql`, `0009_desktop_profiles.sql` e `0010_jobs.sql`. Datas em UTC no formato RFC 3339 e IDs UUID v7.
 
 ```mermaid
 erDiagram
@@ -77,6 +77,17 @@ erDiagram
         text password_file
         integer keyring
     }
+    JOBS {
+        text id PK
+        text kind
+        text origin
+        text connection
+        text status
+        text queued_at
+        text started_at
+        text finished_at
+        text error_code
+    }
     SETTINGS {
         text key PK
         text value
@@ -99,6 +110,7 @@ erDiagram
 | `backup_artifacts` | Arquivos gerados: local, formato, tamanho, SHA-256 e versão da ferramenta. |
 | `restore_executions` | Cada restore: arquivo de origem (e o artefato, quando conhecido), se o checksum foi conferido com uma referência (`checksum_verified = 0` quando veio de `--allow-unverified`), destino sem senha, modo `create`/`overwrite`, banco anterior mantido, status, duração e erro saneado. |
 | `profiles` | Perfis de conexão do `dbu connection add`, sem relação com as outras tabelas. `password_file` é só o caminho do arquivo de senha; `keyring` (0 ou 1) marca que a senha está no keychain do sistema, nunca junto com `password_file`; `auth_database` só existe no MongoDB. |
+| `jobs` | Fila de backups e restaurações do desktop e dos agendamentos: `queued`, `running`, `succeeded`, `failed` ou `canceled`, com o nome da conexão e o código do erro. Registra também o que falhou antes de virar execução. |
 | `settings` | Configurações do desktop (`runner` e `backup_directory`), uma linha por chave; outras chaves são recusadas. |
 | `file_profiles` | Conexões SQLite salvas pelo desktop: só o nome e o caminho absoluto do arquivo. Um nome nunca existe aqui e em `profiles` ao mesmo tempo (triggers ignoram o insert duplicado). |
 | `profile_validations` | Quando o último teste de um perfil de servidor passou (status "Validada" no desktop). Some junto com o perfil. |

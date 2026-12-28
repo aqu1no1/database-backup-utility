@@ -25,7 +25,7 @@ export interface Backend {
   chooseSaveFile(): Observable<string | null>;
   listArtifacts(connection: string): Observable<readonly Artifact[]>;
   startBackup(request: BackupRequest): Observable<BackupUpdate>;
-  cancelBackup(): Observable<boolean>;
+  cancelBackup(job: string): Observable<boolean>;
   verifyBackup(id: string, identity: string | null): Observable<Verification>;
   checkRestore(
     connection: string,
@@ -33,7 +33,7 @@ export interface Backend {
     identity: string | null,
   ): Observable<Verification>;
   startRestore(request: RestoreRequest): Observable<RestoreUpdate>;
-  cancelRestore(): Observable<boolean>;
+  cancelRestore(job: string): Observable<boolean>;
   generateKey(path: string): Observable<string>;
   publicKeys(path: string): Observable<readonly string[]>;
   listHistory(): Observable<readonly HistoryItem[]>;

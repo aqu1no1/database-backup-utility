@@ -108,6 +108,22 @@ describe('NewBackupPage', () => {
     expect(backend.artifacts['development']).toHaveLength(before ?? 0);
   });
 
+  it('waits in the queue, says so and can be cancelled before starting', async () => {
+    const { element, press, backend } = await render(
+      'development',
+      (mock) => (mock.queueBackups = true),
+    );
+    const before = backend.artifacts['development']?.length;
+
+    await press('Iniciar backup');
+    expect(element.querySelector('[role="status"]')?.textContent).toContain('Na fila');
+    expect(element.querySelector('[aria-current="step"]')).toBeNull();
+
+    await press('Cancelar com segurança');
+    expect(element.textContent).toContain('nenhum backup foi criado');
+    expect(backend.artifacts['development']).toHaveLength(before ?? 0);
+  });
+
   it('shows the failure by code with the stage and keeps the options for a retry', async () => {
     const { element, checkbox, check, press } = await render('loja', (backend) =>
       backend.failWith('startBackup', 'backup_failed'),

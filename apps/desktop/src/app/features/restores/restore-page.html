@@ -357,13 +357,23 @@
         @switch (phase()) {
           @case ('running') {
             <section class="card flex max-w-[760px] flex-col gap-5 p-7">
-              <app-status-badge class="self-start" role="status" tone="running">{{
-                t('restores.run.running')
-              }}</app-status-badge>
+              <app-status-badge
+                class="self-start"
+                role="status"
+                [tone]="queued() ? 'warning' : 'running'"
+                >{{
+                  queued() ? t('operations.queue.status') : t('restores.run.running')
+                }}</app-status-badge
+              >
               <app-progress
                 [label]="stage() ? t('restores.run.stages.' + stage()) : t('restores.run.waiting')"
                 [valueText]="t('restores.run.noTotal')"
               />
+              @if (queued()) {
+                <p class="m-0 text-[13px] leading-normal text-fg-subtle">
+                  {{ t('operations.queue.note') }}
+                </p>
+              }
               @if (cancelError(); as error) {
                 <app-error-alert [title]="t('restores.run.cancel')" [error]="error" />
               }
@@ -404,16 +414,14 @@
               [title]="t('restores.result.failedText')"
               [error]="failure()"
               [note]="
-                failureReason() === 'busy'
-                  ? t('restores.result.busy')
-                  : failureReason() === 'definer'
-                    ? t('restores.result.definer')
-                    : destination() === 'separate'
-                      ? t('restores.result.unchanged')
-                      : ''
+                failureReason() === 'definer'
+                  ? t('restores.result.definer')
+                  : destination() === 'separate'
+                    ? t('restores.result.unchanged')
+                    : ''
               "
             />
-            @if (destination() === 'overwrite' && failureReason() !== 'busy') {
+            @if (destination() === 'overwrite') {
               <app-note class="max-w-[1080px]">
                 {{
                   t('restores.result.overwriteFailed', {
@@ -466,7 +474,7 @@
             <button
               appButton="secondary"
               type="button"
-              [disabled]="cancelling()"
+              [disabled]="cancelling() || !job()"
               (click)="cancel()"
             >
               {{ t('restores.run.cancel') }}
