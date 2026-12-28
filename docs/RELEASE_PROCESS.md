@@ -57,9 +57,11 @@ ensaiar o PR de release antes do merge. Os artefatos ficam 7 dias na página da 
    CLI. Depois extrai o tarball e faz backup, verify e restore de um SQLite com o binário empacotado.
 5. `Desktop / Compilar e testar o .deb` roda lint, testes e build do Angular, gera o `.deb`, instala o
    pacote, abre o app e desinstala.
-6. `Reunir artefatos e checksums` junta os dois pacotes e gera o `SHA256SUMS.txt`.
-7. `Publicar`, o único job com permissão de escrita, confere os checksums, cria a **tag anotada na SHA
-   validada** e publica o GitHub Release com as notas, o tarball, o `.deb` e o SHA256SUMS.
+6. `macOS` e `Windows / Compilar e testar os pacotes` geram a CLI e o app para cada sistema, testam o
+   pacote da CLI com um SQLite e abrem o app a partir do pacote instalado.
+7. `Reunir artefatos e checksums` junta os seis pacotes e gera o `SHA256SUMS.txt`.
+8. `Publicar`, o único job com permissão de escrita, confere os checksums, cria a **tag anotada na SHA
+   validada** e publica o GitHub Release com as notas, os seis pacotes e o SHA256SUMS.
 
 ## Depois de publicar
 
@@ -76,4 +78,5 @@ ensaiar o PR de release antes do merge. Os artefatos ficam 7 dias na página da 
   nem reescreva tags. Investigue e faça recuperação manual controlada.
 - Se regras de branch/tag impedirem criação de tags pelo GitHub Actions, configure
   explicitamente a permissão exigida no repositório.
-- Pacotes para Windows e macOS só entram depois que o app for testado nesses sistemas.
+- Os pacotes de Windows e macOS não têm assinatura de um desenvolvedor reconhecido. Assinar exige um
+  certificado de assinatura de código (Windows) e uma conta paga do Apple Developer Program (macOS).

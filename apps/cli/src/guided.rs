@@ -435,7 +435,10 @@ mod tests {
         assert_eq!(render(&profile), "dbu backup prod");
 
         for (source, expected) in [
+            #[cfg(unix)]
             ("app.db", "dbu backup ./app.db"),
+            #[cfg(windows)]
+            ("app.db", "dbu backup '.\\app.db'"),
             ("dados/app.db", "dbu backup dados/app.db"),
             ("/srv/app db.sqlite", "dbu backup '/srv/app db.sqlite'"),
         ] {

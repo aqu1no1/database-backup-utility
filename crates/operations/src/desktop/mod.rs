@@ -416,7 +416,7 @@ mod tests {
 
         let saved = Settings {
             runner: ToolRunner::Docker,
-            backup_directory: "/srv/backups".to_owned(),
+            backup_directory: dir.path().join("outra").display().to_string(),
         };
         save_settings(&history, saved.clone()).unwrap();
         assert_eq!(settings(&history, &path).unwrap(), saved);

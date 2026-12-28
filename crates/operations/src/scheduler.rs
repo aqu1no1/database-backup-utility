@@ -183,6 +183,7 @@ fn systemctl(arguments: &[&str]) -> Result<(), OperationError> {
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
     #[test]
     fn the_service_escapes_paths_and_has_no_shell() {
         let unit = service_unit(
