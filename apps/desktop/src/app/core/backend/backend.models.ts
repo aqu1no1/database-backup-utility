@@ -292,6 +292,25 @@ export interface NewRemote extends Remote {
   readonly test: boolean;
 }
 
+export interface RemoteBackup {
+  readonly name: string;
+  readonly engine: DatabaseEngine;
+  readonly database: string;
+  readonly host: string | null;
+  readonly createdAt: string;
+  readonly sizeBytes: number;
+}
+
+export interface RemoteBackups {
+  readonly backups: readonly RemoteBackup[];
+  readonly ignored: number;
+}
+
+export interface Retention {
+  readonly keepLast: number;
+  readonly olderThanDays: number | null;
+}
+
 export type ToolRunner = 'native' | 'docker';
 
 export interface Settings {

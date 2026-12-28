@@ -6,6 +6,7 @@ import {
   EngineCapabilities,
   HistoryItem,
   Remote,
+  RemoteBackup,
   Schedule,
   ServerEngine,
   Settings,
@@ -243,6 +244,25 @@ export const MOCK_SCHEDULES: readonly Schedule[] = [
     enabled: false,
     nextRunAt: '2026-10-25T03:00:00-03:00',
     lastRun: { status: 'failed', at: '2026-10-18T03:00:00-03:00', errorCode: 'unreachable' },
+  },
+];
+
+export const MOCK_REMOTE_BACKUPS: readonly RemoteBackup[] = [
+  {
+    name: 'my_database-20261020T023000Z.dump',
+    engine: 'postgresql',
+    database: 'my_database',
+    host: 'localhost',
+    createdAt: '2026-10-20T02:30:00Z',
+    sizeBytes: 5_242_880,
+  },
+  {
+    name: 'my_database-20261019T023000Z.dump',
+    engine: 'postgresql',
+    database: 'my_database',
+    host: 'localhost',
+    createdAt: '2026-10-19T02:30:00Z',
+    sizeBytes: 5_111_808,
   },
 ];
 

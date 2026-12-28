@@ -15,6 +15,7 @@ import { FilePicker } from '../../shared/ui/file-picker/file-picker';
 import { Control } from '../../shared/ui/field/control';
 import { Field } from '../../shared/ui/field/field';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { nextTransferId } from '../../shared/utils/transfer-id';
 
 @Component({
   selector: 'app-backup-detail-page',
@@ -56,6 +57,8 @@ export class BackupDetailPage {
   protected readonly remotes = rxResource({ stream: () => this.backend.listRemotes() });
   protected readonly chosenRemote = signal<string | null>(null);
   protected readonly uploading = signal(false);
+  protected readonly transfer = signal<string | null>(null);
+  protected readonly uploadCancelled = signal(false);
   protected readonly uploadedTo = signal<string | null>(null);
   protected readonly uploadError = signal<unknown>(null);
 
@@ -90,11 +93,14 @@ export class BackupDetailPage {
     if (!remote || this.uploading()) {
       return;
     }
+    const transfer = nextTransferId();
+    this.transfer.set(transfer);
+    this.uploadCancelled.set(false);
     this.uploading.set(true);
     this.uploadedTo.set(null);
     this.uploadError.set(null);
     this.backend
-      .uploadBackup(remote, this.id())
+      .uploadBackup(remote, this.id(), transfer)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -103,9 +109,24 @@ export class BackupDetailPage {
         },
         error: (error: unknown) => {
           this.uploading.set(false);
-          this.uploadError.set(error);
+          if (error instanceof AppError && error.code === 'cancelled') {
+            this.uploadCancelled.set(true);
+          } else {
+            this.uploadError.set(error);
+          }
         },
       });
+  }
+
+  protected cancelUpload(): void {
+    const transfer = this.transfer();
+    if (!transfer) {
+      return;
+    }
+    this.backend
+      .cancelTransfer(transfer)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ error: (error: unknown) => this.uploadError.set(error) });
   }
 
   protected chooseIdentity(): void {

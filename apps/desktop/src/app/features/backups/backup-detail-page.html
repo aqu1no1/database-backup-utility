@@ -184,6 +184,11 @@
                   : t('backups.detail.upload.send')
               }}
             </button>
+            @if (uploading()) {
+              <button appButton="text" type="button" (click)="cancelUpload()">
+                {{ t('backups.detail.upload.cancel') }}
+              </button>
+            }
           </div>
           @if (!backup.encrypted) {
             <p class="m-0 text-[13px] text-fg-subtle">{{ t('backups.detail.upload.plain') }}</p>
@@ -192,6 +197,11 @@
             <app-status-badge class="self-start" role="status" tone="success">{{
               t('backups.detail.upload.done', { name })
             }}</app-status-badge>
+          }
+          @if (uploadCancelled()) {
+            <p role="status" class="m-0 text-sm text-fg-muted">
+              {{ t('backups.detail.upload.cancelled') }}
+            </p>
           }
           @if (alreadySent()) {
             <p role="alert" class="m-0 text-sm text-warning-fg">

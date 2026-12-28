@@ -1,0 +1,239 @@
+<ng-container *transloco="let t; prefix: 'remoteBackups'">
+  <a routerLink="/backups" class="self-start text-sm text-fg-muted no-underline hover:text-fg">
+    <span aria-hidden="true">←</span> {{ t('back') }}
+  </a>
+  <app-page-header [title]="t('title')" />
+
+  @if (remotes.error()) {
+    <app-error-alert [title]="t('loadError')" [error]="remotes.error()" />
+  } @else if (remote(); as current) {
+    <app-field class="max-w-[360px]" [label]="t('storage')">
+      <select
+        #choice
+        appControl
+        [value]="current"
+        [disabled]="downloading() !== null || pruning()"
+        (change)="selectRemote(choice.value)"
+      >
+        @for (option of remotes.value(); track option.name) {
+          <option [value]="option.name">{{ option.name }} · {{ option.bucket }}</option>
+        }
+      </select>
+    </app-field>
+
+    @if (downloading(); as active) {
+      <div class="card flex max-w-[1080px] flex-wrap items-center gap-4 p-5">
+        <p role="status" class="m-0 flex-auto text-sm">
+          {{ t('download.running', { name: active.name }) }}
+        </p>
+        <button appButton="secondary" type="button" (click)="cancelDownload(active.transfer)">
+          {{ t('download.cancel') }}
+        </button>
+      </div>
+    }
+    @if (downloadCancelled()) {
+      <p role="status" class="m-0 text-sm text-fg-muted">{{ t('download.cancelled') }}</p>
+    }
+    @if (downloaded(); as done) {
+      <div class="flex flex-wrap items-center gap-4">
+        <app-status-badge role="status" tone="success">{{
+          t('download.done', { name: done.name })
+        }}</app-status-badge>
+        <a
+          appButton="secondary"
+          size="sm"
+          routerLink="/restores"
+          [queryParams]="{ connection: done.connection, backup: done.id }"
+          >{{ t('download.restore') }}</a
+        >
+      </div>
+    }
+    @if (alreadyLocal()) {
+      <p role="alert" class="m-0 text-sm text-warning-fg">{{ t('download.exists') }}</p>
+    } @else if (downloadError(); as error) {
+      <app-error-alert [title]="t('download.error')" [error]="error" />
+    }
+
+    @if (listing.error()) {
+      <app-error-alert [title]="t('loadError')" [error]="listing.error()" />
+      <button
+        *transloco="let common; prefix: 'common'"
+        appButton="secondary"
+        type="button"
+        class="self-start"
+        (click)="listing.reload()"
+      >
+        {{ common('retry') }}
+      </button>
+    } @else if (listing.hasValue()) {
+      @let found = listing.value();
+      @if (found.backups.length === 0) {
+        <app-note>{{ t('empty') }}</app-note>
+      } @else {
+        <div class="card overflow-x-auto">
+          <table class="data-table min-w-[860px]">
+            <caption class="sr-only">
+              {{
+                t('title')
+              }}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ t('columns.name') }}</th>
+                <th scope="col">{{ t('columns.database') }}</th>
+                <th scope="col">{{ t('columns.createdAt') }}</th>
+                <th scope="col">{{ t('columns.size') }}</th>
+                <th scope="col">{{ t('columns.actions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (backup of found.backups; track backup.name) {
+                <tr>
+                  <td class="font-mono break-all">{{ backup.name }}</td>
+                  <td class="text-fg-muted">
+                    {{ backup.database }}
+                    @if (backup.host) {
+                      · {{ backup.host }}
+                    }
+                  </td>
+                  <td class="text-fg-muted">{{ backup.createdAt | dateTime }}</td>
+                  <td class="text-fg-muted">{{ backup.sizeBytes | fileSize }}</td>
+                  <td>
+                    <button
+                      appButton="secondary"
+                      size="sm"
+                      type="button"
+                      [attr.aria-label]="t('download.label', { name: backup.name })"
+                      [disabled]="downloading() !== null || pruning()"
+                      (click)="askDownload(backup)"
+                    >
+                      {{ t('download.action') }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @if (found.ignored > 0) {
+        <p class="m-0 text-[13px] text-fg-subtle">{{ t('ignored', { count: found.ignored }) }}</p>
+      }
+
+      <form
+        class="card flex max-w-[1080px] flex-col gap-4 p-6"
+        novalidate
+        [formGroup]="rule"
+        (ngSubmit)="preview()"
+      >
+        <h2 class="m-0 text-base font-semibold">{{ t('prune.title') }}</h2>
+        <p class="m-0 text-sm text-fg-muted">{{ t('prune.help') }}</p>
+        <div class="flex flex-wrap items-start gap-4">
+          <app-field [label]="t('prune.keepLast')">
+            <input appControl type="number" min="1" formControlName="keepLast" />
+          </app-field>
+          <app-field [label]="t('prune.olderThan')" [help]="t('prune.olderThanHelp')">
+            <input appControl type="number" min="1" formControlName="olderThanDays" />
+          </app-field>
+        </div>
+        @if (ruleInvalid()) {
+          <p role="alert" class="m-0 text-[13px] text-danger-fg">{{ t('prune.invalid') }}</p>
+        }
+        <button
+          appButton="secondary"
+          type="submit"
+          class="self-start"
+          [disabled]="pruning() || downloading() !== null"
+        >
+          {{ t('prune.preview') }}
+        </button>
+        @if (plan(); as selected) {
+          @if (selected.backups.length === 0) {
+            <p role="status" class="m-0 text-sm text-fg-muted">{{ t('prune.none') }}</p>
+          } @else {
+            <div role="status" class="flex flex-col gap-2">
+              <p class="m-0 text-sm">{{ t('prune.selected') }}</p>
+              <ul class="m-0 flex flex-col gap-1 pl-5 font-mono text-[13px] break-all">
+                @for (backup of selected.backups; track backup.name) {
+                  <li>{{ backup.name }}</li>
+                }
+              </ul>
+            </div>
+            <button
+              appButton="destructive"
+              type="button"
+              class="self-start"
+              [disabled]="pruning()"
+              (click)="pruneOpen.set(true)"
+            >
+              {{ t('prune.apply') }}
+            </button>
+          }
+        }
+        @if (pruned(); as total) {
+          <app-status-badge class="self-start" role="status" tone="success">{{
+            t('prune.done', { count: total })
+          }}</app-status-badge>
+        }
+        @if (planChanged()) {
+          <p role="alert" class="m-0 text-sm text-warning-fg">{{ t('prune.changed') }}</p>
+        } @else if (pruneError(); as error) {
+          <app-error-alert [title]="t('prune.error')" [error]="error" />
+        }
+      </form>
+    } @else {
+      <p role="status" class="m-0 text-sm text-fg-muted">{{ t('loading') }}</p>
+    }
+  } @else if (remotes.hasValue()) {
+    <app-note>{{ t('noRemotes') }}</app-note>
+    <a appButton="secondary" class="self-start" routerLink="/settings">{{ t('settings') }}</a>
+  }
+
+  <app-dialog
+    [(open)]="downloadOpen"
+    [title]="t('download.title')"
+    [description]="t('download.description')"
+  >
+    @if (candidates().length > 0) {
+      <app-field [label]="t('download.connection')">
+        <select
+          #target
+          appControl
+          [value]="connection()"
+          (change)="chosenConnection.set(target.value)"
+        >
+          @for (option of candidates(); track option.name) {
+            <option [value]="option.name">{{ option.name }}</option>
+          }
+        </select>
+      </app-field>
+    } @else {
+      <p class="m-0 text-sm text-warning-fg">{{ t('download.noConnection') }}</p>
+    }
+    <button dialog-actions appButton="secondary" type="button" (click)="downloadOpen.set(false)">
+      {{ t('download.close') }}
+    </button>
+    <button
+      dialog-actions
+      appButton="primary"
+      type="button"
+      [disabled]="connection() === null"
+      (click)="download()"
+    >
+      {{ t('download.confirm') }}
+    </button>
+  </app-dialog>
+
+  <app-dialog
+    [(open)]="pruneOpen"
+    [title]="t('prune.dialogTitle', { count: (plan()?.backups ?? []).length })"
+    [description]="t('prune.dialogDescription')"
+  >
+    <button dialog-actions appButton="secondary" type="button" (click)="pruneOpen.set(false)">
+      {{ t('prune.cancel') }}
+    </button>
+    <button dialog-actions appButton="destructive" type="button" (click)="prune()">
+      {{ t('prune.confirm') }}
+    </button>
+  </app-dialog>
+</ng-container>

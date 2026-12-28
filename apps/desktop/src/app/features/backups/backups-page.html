@@ -1,5 +1,6 @@
 <ng-container *transloco="let t">
   <app-page-header [overline]="selected()?.name ?? null" [title]="t('backups.title')">
+    <a appButton="secondary" routerLink="/backups/remote">{{ t('remoteBackups.title') }}</a>
     @if (selected(); as connection) {
       @if (connection.engine !== 'sqlite') {
         <a appButton="secondary" [routerLink]="['/connections', connection.name, 'test']">{{

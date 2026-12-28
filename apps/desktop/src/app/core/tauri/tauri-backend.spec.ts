@@ -19,6 +19,7 @@ import history from './contract/history.json';
 import newConnection from './contract/new-connection.json';
 import newRemote from './contract/new-remote.json';
 import newSchedule from './contract/new-schedule.json';
+import remoteBackups from './contract/remote-backups.json';
 import remotes from './contract/remotes.json';
 import restoreEvents from './contract/restore-events.json';
 import restoreRequests from './contract/restore-requests.json';
@@ -152,7 +153,7 @@ describe('TauriBackend', () => {
     expect(await firstValueFrom(tauri.addRemote(newRemote))).toEqual(remotes);
     await firstValueFrom(tauri.testRemote('nuvem'));
     expect(await firstValueFrom(tauri.removeRemote('nuvem'))).toEqual(remotes);
-    await firstValueFrom(tauri.uploadBackup('nuvem', 'bkp-1'));
+    await firstValueFrom(tauri.uploadBackup('nuvem', 'bkp-1', 't-1'));
     expect(calls.map(({ command, args }) => [command, args])).toEqual([
       ['schedules_add', { schedule: newSchedule }],
       ['schedules_remove', { name: 'noite' }],
@@ -160,7 +161,39 @@ describe('TauriBackend', () => {
       ['remotes_add', { remote: newRemote }],
       ['remotes_test', { name: 'nuvem' }],
       ['remotes_remove', { name: 'nuvem' }],
-      ['remotes_upload', { name: 'nuvem', backup: 'bkp-1' }],
+      ['remotes_upload', { name: 'nuvem', backup: 'bkp-1', transfer: 't-1' }],
+    ]);
+  });
+
+  it('lists, downloads, cancels and prunes the backups of a storage', async () => {
+    const responses: Record<string, unknown> = {
+      remotes_backups: remoteBackups,
+      remotes_download: 'bkp-9',
+      remotes_cancel: true,
+      remotes_prune_plan: remoteBackups.backups,
+      remotes_prune: null,
+    };
+    const tauri = backend(async (command) => responses[command]);
+    const retention = { keepLast: 7, olderThanDays: null };
+
+    expect(await firstValueFrom(tauri.listRemoteBackups('nuvem'))).toEqual(remoteBackups);
+    expect(await firstValueFrom(tauri.downloadBackup('nuvem', 'app.dump', 'prod', 't-1'))).toBe(
+      'bkp-9',
+    );
+    expect(await firstValueFrom(tauri.cancelTransfer('t-1'))).toBe(true);
+    expect(await firstValueFrom(tauri.planPrune('nuvem', retention))).toEqual(
+      remoteBackups.backups,
+    );
+    await firstValueFrom(tauri.pruneRemote('nuvem', retention, ['app.dump']));
+    expect(calls.map(({ command, args }) => [command, args])).toEqual([
+      ['remotes_backups', { name: 'nuvem' }],
+      [
+        'remotes_download',
+        { name: 'nuvem', backup: 'app.dump', connection: 'prod', transfer: 't-1' },
+      ],
+      ['remotes_cancel', { transfer: 't-1' }],
+      ['remotes_prune_plan', { name: 'nuvem', retention }],
+      ['remotes_prune', { name: 'nuvem', retention, confirmed: ['app.dump'] }],
     ]);
   });
 

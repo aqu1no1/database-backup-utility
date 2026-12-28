@@ -522,11 +522,67 @@
         "remote": "Armazenamento",
         "send": "Enviar",
         "sending": "Enviando…",
+        "cancel": "Cancelar envio",
+        "cancelled": "Envio cancelado. Nada foi publicado no bucket.",
         "done": "Enviado e conferido em {{ name }}",
         "plain": "Este backup não é criptografado: o serviço S3 terá acesso ao conteúdo.",
         "exists": "Este backup já está no armazenamento.",
         "error": "O envio falhou"
       }
+    }
+  },
+  "remoteBackups": {
+    "title": "Backups no S3",
+    "back": "Backups",
+    "storage": "Armazenamento",
+    "loading": "Lendo o bucket…",
+    "loadError": "Não foi possível listar os backups",
+    "empty": "Nenhum backup neste armazenamento.",
+    "noRemotes": "Nenhum armazenamento S3 salvo.",
+    "settings": "Adicionar em Configurações",
+    "ignored": "Objetos ignorados por não terem um manifesto válido: {{ count }}",
+    "columns": {
+      "name": "Arquivo",
+      "database": "Banco",
+      "createdAt": "Criado em",
+      "size": "Tamanho",
+      "actions": "Ações"
+    },
+    "download": {
+      "action": "Baixar",
+      "label": "Baixar {{ name }}",
+      "title": "Baixar o backup",
+      "description": "O arquivo vai para a pasta de backups da conexão escolhida e tem o checksum conferido.",
+      "connection": "Conexão",
+      "noConnection": "Nenhuma conexão salva usa este SGBD. Crie uma antes de baixar.",
+      "confirm": "Baixar",
+      "close": "Fechar",
+      "running": "Baixando {{ name }}…",
+      "cancel": "Cancelar download",
+      "cancelled": "Download cancelado. Nada foi salvo.",
+      "done": "Baixado e conferido: {{ name }}",
+      "restore": "Restaurar…",
+      "exists": "Este backup já está na pasta da conexão.",
+      "error": "O download falhou"
+    },
+    "prune": {
+      "title": "Limpar backups antigos",
+      "help": "Mantém os mais recentes de cada banco. Só considera backups deste app, na pasta configurada.",
+      "keepLast": "Manter por banco",
+      "olderThan": "Só com mais de (dias)",
+      "olderThanHelp": "Opcional.",
+      "invalid": "Use números inteiros a partir de 1.",
+      "preview": "Ver o que seria apagado",
+      "none": "Nada a apagar com essa regra.",
+      "selected": "Seriam apagados:",
+      "apply": "Apagar do bucket…",
+      "dialogTitle": "Apagar {{ count }} backup(s) do bucket?",
+      "dialogDescription": "Não dá para desfazer. As cópias locais não são apagadas.",
+      "cancel": "Cancelar",
+      "confirm": "Apagar",
+      "done": "Backups apagados do bucket: {{ count }}",
+      "changed": "A lista do bucket mudou. Veja de novo o que seria apagado.",
+      "error": "A limpeza falhou; parte dos backups pode já ter sido apagada"
     }
   },
   "restores": {

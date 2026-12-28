@@ -301,6 +301,10 @@ impl RemoteStore {
         Ok(listing)
     }
 
+    pub async fn describe(&self, name: &str) -> Result<RemoteBackup, RemoteError> {
+        self.manifest(name).await.map(|(_, backup)| backup)
+    }
+
     pub async fn download(
         &self,
         name: &str,

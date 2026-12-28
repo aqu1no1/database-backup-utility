@@ -66,7 +66,8 @@ detalhe de um backup tem o envio manual.
   que estiver em andamento.
 - Os agendamentos só rodam depois de ativar o timer do sistema em **Agendamentos**, o que exige Linux com
   systemd (ver [agendamento](agendamento.md)). O app usa o fuso do sistema; outro fuso ou janela, só pela CLI.
-- Listar, baixar e limpar os backups que estão no S3 é pela CLI (ver
-  [armazenamento S3](armazenamento-s3.md)). Um envio em andamento não pode ser cancelado pelo app.
+- Em **Backups → Backups no S3** dá para listar, baixar, restaurar e limpar os backups do bucket (ver
+  [armazenamento S3](armazenamento-s3.md)). O download entra na lista de backups da conexão escolhida, com a
+  data em que foi baixado. Envios e downloads podem ser cancelados, mas não mostram porcentagem.
 - O restore mostra as etapas, mas não uma porcentagem.
 - Sem atualização automática: instale o `.deb` da versão nova por cima.

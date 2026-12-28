@@ -14,8 +14,11 @@ import {
   NewRemote,
   NewSchedule,
   Remote,
+  RemoteBackup,
+  RemoteBackups,
   RestoreRequest,
   RestoreUpdate,
+  Retention,
   Schedule,
   Settings,
   TimerState,
@@ -35,6 +38,8 @@ import {
   parseRestoreEvent,
   parseRestoreResult,
   parseFlag,
+  parseRemoteBackupList,
+  parseRemoteBackups,
   parseRemotes,
   parseSchedules,
   parseSettings,
@@ -186,8 +191,37 @@ export class TauriBackend implements Backend {
     return this.call('remotes_remove', parseRemotes, { name });
   }
 
-  uploadBackup(remote: string, backup: string): Observable<void> {
-    return this.call('remotes_upload', parseNothing, { name: remote, backup });
+  uploadBackup(remote: string, backup: string, transfer: string): Observable<void> {
+    return this.call('remotes_upload', parseNothing, { name: remote, backup, transfer });
+  }
+
+  listRemoteBackups(remote: string): Observable<RemoteBackups> {
+    return this.call('remotes_backups', parseRemoteBackups, { name: remote });
+  }
+
+  downloadBackup(
+    remote: string,
+    backup: string,
+    connection: string,
+    transfer: string,
+  ): Observable<string> {
+    return this.call('remotes_download', parseText, { name: remote, backup, connection, transfer });
+  }
+
+  cancelTransfer(transfer: string): Observable<boolean> {
+    return this.call('remotes_cancel', parseFlag, { transfer });
+  }
+
+  planPrune(remote: string, retention: Retention): Observable<readonly RemoteBackup[]> {
+    return this.call('remotes_prune_plan', parseRemoteBackupList, { name: remote, retention });
+  }
+
+  pruneRemote(
+    remote: string,
+    retention: Retention,
+    confirmed: readonly string[],
+  ): Observable<void> {
+    return this.call('remotes_prune', parseNothing, { name: remote, retention, confirmed });
   }
 
   getSettings(): Observable<Settings> {
