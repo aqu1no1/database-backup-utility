@@ -580,6 +580,7 @@ fn create_private_dir(path: &Path) -> Result<(), StorageError> {
 }
 
 fn create_dir_private(path: &Path) -> io::Result<()> {
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     {

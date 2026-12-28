@@ -2,7 +2,7 @@ use std::fs::File;
 use std::io;
 use std::path::Path;
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 pub fn hold(path: &Path) -> io::Result<File> {
     let file = File::open(path)?;
     file.try_lock().map_err(io::Error::from)?;
@@ -17,7 +17,7 @@ pub fn hold(path: &Path) -> io::Result<File> {
         .open(path)
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 pub fn create_held(path: &Path) -> io::Result<File> {
     use std::os::unix::fs::OpenOptionsExt;
 
@@ -39,7 +39,7 @@ pub fn create_held(path: &Path) -> io::Result<File> {
         .open(path)
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 pub fn claim(path: &Path) -> io::Result<Option<File>> {
     let file = File::open(path)?;
     match file.try_lock() {
@@ -65,6 +65,51 @@ pub fn claim(path: &Path) -> io::Result<Option<File>> {
         Err(error) if error.raw_os_error() == Some(ERROR_SHARING_VIOLATION) => Ok(None),
         Err(error) => Err(error),
     }
+}
+
+#[cfg(target_os = "macos")]
+pub fn hold(path: &Path) -> io::Result<File> {
+    let marker = marker(path)?;
+    marker.try_lock().map_err(io::Error::from)?;
+    Ok(marker)
+}
+
+#[cfg(target_os = "macos")]
+pub fn create_held(path: &Path) -> io::Result<File> {
+    use std::os::unix::fs::OpenOptionsExt;
+
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)?;
+    hold(path)
+}
+
+#[cfg(target_os = "macos")]
+pub fn claim(path: &Path) -> io::Result<Option<File>> {
+    let marker = marker(path)?;
+    match marker.try_lock() {
+        Ok(()) => Ok(Some(marker)),
+        Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+        Err(std::fs::TryLockError::Error(error)) => Err(error),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn marker(path: &Path) -> io::Result<File> {
+    use std::os::unix::fs::OpenOptionsExt;
+
+    let resolved = path.canonicalize()?;
+    let name = crate::sha256_text(&resolved.to_string_lossy());
+    let directory = std::env::temp_dir().join("database-backup-utility-locks");
+    std::fs::create_dir_all(&directory)?;
+    std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .mode(0o600)
+        .open(directory.join(format!("{name}.lock")))
 }
 
 pub fn release_before_moving(held: &mut Option<File>) {
