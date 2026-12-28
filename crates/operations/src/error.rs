@@ -197,7 +197,8 @@ mod tests {
             ErrorCode::RestoreFailed => 15,
             ErrorCode::ConfirmationRequired => 16,
             ErrorCode::KeychainUnavailable => 17,
-            ErrorCode::Internal => 18,
+            ErrorCode::RemoteFailed => 18,
+            ErrorCode::Internal => 19,
         }
     }
 

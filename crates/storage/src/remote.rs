@@ -396,7 +396,7 @@ pub fn expired(
 ) -> Vec<RemoteBackup> {
     let mut sorted: Vec<&RemoteBackup> = backups.iter().collect();
     sorted.sort_by_key(|backup| std::cmp::Reverse(backup.created_at));
-    let mut kept: HashMap<(&str, &str, Option<&str>, Option<u16>), usize> = HashMap::new();
+    let mut kept = HashMap::new();
     let mut expired = Vec::new();
     for backup in sorted {
         let group = (
@@ -405,7 +405,7 @@ pub fn expired(
             backup.host.as_deref(),
             backup.port,
         );
-        let count = kept.entry(group).or_default();
+        let count = kept.entry(group).or_insert(0_usize);
         if *count < retention.keep_last.max(1) {
             *count += 1;
             continue;
