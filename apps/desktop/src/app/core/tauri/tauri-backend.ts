@@ -99,8 +99,8 @@ export class TauriBackend implements Backend {
     }));
   }
 
-  cancelBackup(): Observable<boolean> {
-    return this.call('backup_cancel', parseFlag);
+  cancelBackup(job: string): Observable<boolean> {
+    return this.call('backup_cancel', parseFlag, { job });
   }
 
   verifyBackup(id: string, identity: string | null): Observable<Verification> {
@@ -122,8 +122,8 @@ export class TauriBackend implements Backend {
     }));
   }
 
-  cancelRestore(): Observable<boolean> {
-    return this.call('restore_cancel', parseFlag);
+  cancelRestore(job: string): Observable<boolean> {
+    return this.call('restore_cancel', parseFlag, { job });
   }
 
   generateKey(path: string): Observable<string> {

@@ -18,6 +18,9 @@ Para publicar, mova as entradas para uma nova seção com data real:
 Seção versionada: `[X.Y.Z] - AAAA-MM-DD`
 O workflow manual rejeita releases sem seção publicada e sem mudanças reais. -->
 
+### Added
+- Fila de jobs no desktop: até dois backups ou restaurações ao mesmo tempo e só um por banco. O excedente espera como "Na fila" e pode ser cancelado antes de começar. Antes, uma segunda operação era recusada.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

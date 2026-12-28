@@ -12,6 +12,8 @@ import {
   EngineCapabilities,
   ErrorCode,
   HistoryItem,
+  JOB_STATES,
+  JobUpdate,
   OperationKind,
   OperationStatus,
   RESTORE_STAGES,
@@ -186,8 +188,15 @@ export function parseBackupResult(value: unknown): BackupResult {
   };
 }
 
+function parseJob(fields: Fields): JobUpdate {
+  return { kind: 'job', id: text(fields, 'id'), state: oneOf(fields, 'state', JOB_STATES) };
+}
+
 export function parseBackupEvent(value: unknown): BackupUpdate {
   const fields = record(value);
+  if (fields['kind'] === 'job') {
+    return parseJob(fields);
+  }
   if (fields['kind'] === 'bytes') {
     return { kind: 'bytes', written: count(fields, 'written') };
   }
@@ -211,6 +220,9 @@ export function parseRestoreResult(value: unknown): RestoreResult {
 
 export function parseRestoreEvent(value: unknown): RestoreUpdate {
   const fields = record(value);
+  if (fields['kind'] === 'job') {
+    return parseJob(fields);
+  }
   if (fields['kind'] === 'stage') {
     return { kind: 'stage', stage: oneOf(fields, 'stage', RESTORE_STAGES) };
   }

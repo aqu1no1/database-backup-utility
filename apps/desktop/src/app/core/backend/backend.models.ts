@@ -128,6 +128,15 @@ export interface Capability {
   readonly support: SupportLevel;
 }
 
+export const JOB_STATES = ['queued', 'running'] as const;
+export type JobState = (typeof JOB_STATES)[number];
+
+export interface JobUpdate {
+  readonly kind: 'job';
+  readonly id: string;
+  readonly state: JobState;
+}
+
 export const BACKUP_STAGES = [
   'connection_validated',
   'dump',
@@ -155,6 +164,7 @@ export interface BackupResult {
 }
 
 export type BackupUpdate =
+  | JobUpdate
   | { readonly kind: 'stage'; readonly stage: BackupStage }
   | { readonly kind: 'bytes'; readonly written: number }
   | { readonly kind: 'done'; readonly result: BackupResult };
@@ -207,6 +217,7 @@ export interface RestoreResult {
 }
 
 export type RestoreUpdate =
+  | JobUpdate
   | { readonly kind: 'stage'; readonly stage: RestoreStage }
   | { readonly kind: 'done'; readonly result: RestoreResult };
 

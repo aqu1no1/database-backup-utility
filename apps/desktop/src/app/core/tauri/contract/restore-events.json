@@ -1,4 +1,6 @@
 [
+  { "kind": "job", "id": "job-1", "state": "queued" },
+  { "kind": "job", "id": "job-1", "state": "running" },
   { "kind": "stage", "stage": "opening" },
   { "kind": "stage", "stage": "preparing" },
   { "kind": "stage", "stage": "restoring" }

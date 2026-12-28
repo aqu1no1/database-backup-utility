@@ -85,6 +85,8 @@ export class NewBackupPage {
   protected readonly keysOpen = signal(false);
 
   protected readonly phase = signal<Phase>('confirm');
+  protected readonly job = signal<string | null>(null);
+  protected readonly queued = signal(false);
   protected readonly stage = signal<BackupStage | null>(null);
   protected readonly written = signal(0);
   protected readonly result = signal<BackupResult | null>(null);
@@ -140,11 +142,6 @@ export class NewBackupPage {
     }));
   });
 
-  protected readonly busyElsewhere = computed(() => {
-    const failure = this.failure();
-    return failure instanceof AppError && failure.params['reason'] === 'busy';
-  });
-
   protected recipientOptions(t: Translate): readonly SegmentedOption<RecipientMode>[] {
     return [
       { value: 'keys', label: t('backups.confirm.keysMode') },
@@ -184,6 +181,8 @@ export class NewBackupPage {
     }
     const byKeys = this.encrypt() && this.recipientMode() === 'keys';
     const byFile = this.encrypt() && this.recipientMode() === 'file';
+    this.job.set(null);
+    this.queued.set(false);
     this.stage.set(null);
     this.written.set(0);
     this.result.set(null);
@@ -202,6 +201,10 @@ export class NewBackupPage {
       .subscribe({
         next: (update) => {
           switch (update.kind) {
+            case 'job':
+              this.job.set(update.id);
+              this.queued.set(update.state === 'queued');
+              break;
             case 'stage':
               this.stage.set(update.stage);
               break;
@@ -223,10 +226,14 @@ export class NewBackupPage {
   }
 
   protected cancel(): void {
+    const job = this.job();
+    if (!job) {
+      return;
+    }
     this.cancelling.set(true);
     this.cancelError.set(null);
     this.backend
-      .cancelBackup()
+      .cancelBackup(job)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (accepted) => this.cancelling.set(accepted),

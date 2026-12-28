@@ -750,6 +750,11 @@ async fn write_plain_manifest(
     Ok(())
 }
 
+#[must_use]
+pub fn sha256_text(value: &str) -> String {
+    to_hex(&Sha256::digest(value.as_bytes()))
+}
+
 pub async fn sha256_file(path: &Path) -> Result<(u64, String), StorageError> {
     let mut file = File::open(path).await.map_err(io_error(path))?;
     let mut hasher = Sha256::new();

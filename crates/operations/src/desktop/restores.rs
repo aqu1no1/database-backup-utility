@@ -14,11 +14,13 @@ use serde::{Deserialize, Serialize};
 
 use super::BridgeError;
 use super::backups::{
-    Verification, bridge, connection_backups, is_absolute_path, on_blocking_runtime, verify_backup,
+    Verification, bridge, connection_backups, finish_job, is_absolute_path, on_blocking_runtime,
+    verify_backup,
 };
 use super::connections::{Tls, blocking, not_found, runner_choice, stored_config, stored_password};
 use crate::archive::detect_engine;
 use crate::connection::ServerConfig;
+use crate::jobs::{Job, JobState, file_key, server_key};
 use crate::sealing::open_backup;
 use crate::{Cancellation, ErrorCode, OperationError, mongo, mysql, postgres, sqlite};
 
@@ -48,9 +50,10 @@ pub enum RestoreStage {
     Restoring,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum RestoreEvent {
+    Job { id: String, state: &'static str },
     Stage { stage: RestoreStage },
 }
 
@@ -81,6 +84,7 @@ struct Server {
 
 struct Plan {
     history_path: PathBuf,
+    database_key: String,
     location: PathBuf,
     identity: Option<PathBuf>,
     engine: DatabaseEngine,
@@ -128,17 +132,40 @@ pub async fn check(
 }
 
 pub async fn start<K>(
-    history_path: PathBuf,
+    mut job: Job,
     keychain: K,
     request: RestoreRequest,
-    cancellation: Cancellation,
     progress: RestoreSink,
 ) -> Result<RestoreResult, BridgeError>
 where
     K: CredentialStore + Send + 'static,
 {
+    let result = execute(&mut job, keychain, request, progress).await;
+    finish_job(job, result).await
+}
+
+async fn execute<K>(
+    job: &mut Job,
+    keychain: K,
+    request: RestoreRequest,
+    progress: RestoreSink,
+) -> Result<RestoreResult, BridgeError>
+where
+    K: CredentialStore + Send + 'static,
+{
+    let notify = |id: &str, state: JobState| {
+        progress(RestoreEvent::Job {
+            id: id.to_owned(),
+            state: state.as_str(),
+        });
+    };
+    notify(job.id(), JobState::Queued);
     validate(&request.connection, request.identity.as_deref())?;
+    let history_path = job.history_path().to_owned();
     let plan = blocking(move || plan(history_path, &keychain, request)).await?;
+    job.admit(&plan.database_key).await.map_err(bridge)?;
+    notify(job.id(), JobState::Running);
+    let cancellation = job.cancellation();
     on_blocking_runtime(move || run(plan, cancellation, progress)).await
 }
 
@@ -191,6 +218,7 @@ fn plan(
         }
         return Ok(Plan {
             history_path,
+            database_key: file_key(Path::new(&target.name)),
             location,
             identity,
             engine,
@@ -212,6 +240,7 @@ fn plan(
     };
     Ok(Plan {
         history_path,
+        database_key: server_key(&profile.host, profile.port, &target.name),
         location,
         identity,
         engine,
@@ -457,12 +486,16 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
     use std::sync::Mutex;
 
-    use database_backup_history::{DATABASE_FILE, NewArtifact, NewConnection, SqliteProfile};
+    use database_backup_history::{
+        DATABASE_FILE, JobKind, JobOrigin, JobStatus, NewArtifact, NewConnection, NewJob,
+        SqliteProfile,
+    };
     use database_backup_storage::sha256_file;
     use rusqlite::Connection;
     use serde_json::Value;
     use tempfile::TempDir;
 
+    use super::super::backups::enqueue;
     use super::*;
 
     const CONTRACT: &str = concat!(
@@ -564,14 +597,21 @@ mod tests {
                 identity: None,
                 destination,
             };
-            start(
+            let job = enqueue(
                 self.history.clone(),
-                NoKeychain,
-                request,
+                JobKind::Restore,
+                JobOrigin::Desktop,
+                "local".to_owned(),
                 cancellation,
-                progress,
             )
-            .await
+            .await?;
+            start(job, NoKeychain, request, progress).await
+        }
+
+        fn job_statuses(&self) -> Vec<JobStatus> {
+            let history = History::open(&self.history).unwrap();
+            let jobs = history.list_jobs(10).unwrap();
+            jobs.into_iter().map(|job| job.status).collect()
         }
 
         fn restores(&self) -> usize {
@@ -617,6 +657,20 @@ mod tests {
         serde_json::to_value(value).unwrap()
     }
 
+    fn expected_events(id: &str) -> Vec<RestoreEvent> {
+        let states = [JobState::Queued, JobState::Running].map(|state| RestoreEvent::Job {
+            id: id.to_owned(),
+            state: state.as_str(),
+        });
+        let stages = [
+            RestoreStage::Opening,
+            RestoreStage::Preparing,
+            RestoreStage::Restoring,
+        ]
+        .map(|stage| RestoreEvent::Stage { stage });
+        states.into_iter().chain(stages).collect()
+    }
+
     #[test]
     fn requests_events_and_results_match_the_angular_contract() {
         let requests: Vec<RestoreRequest> =
@@ -630,13 +684,10 @@ mod tests {
             Destination::Overwrite { confirmation } if confirmation == "app"
         ));
 
-        let events = [
-            RestoreStage::Opening,
-            RestoreStage::Preparing,
-            RestoreStage::Restoring,
-        ]
-        .map(|stage| RestoreEvent::Stage { stage });
-        assert_eq!(json_of(&events), fixture("restore-events.json"));
+        assert_eq!(
+            json_of(&expected_events("job-1")),
+            fixture("restore-events.json")
+        );
 
         let result = RestoreResult {
             id: "rst-1".to_owned(),
@@ -689,10 +740,13 @@ mod tests {
         assert_eq!(result.previous, None);
         assert_eq!(note(&target), "do backup");
         assert_eq!(note(&scenario.origin), "atual");
-        assert_eq!(
-            json_of(&*stages.lock().unwrap()),
-            fixture("restore-events.json")
-        );
+        let job = History::open(&scenario.history)
+            .unwrap()
+            .list_jobs(1)
+            .unwrap()[0]
+            .clone();
+        assert_eq!(job.status, JobStatus::Succeeded);
+        assert_eq!(*stages.lock().unwrap(), expected_events(&job.id));
         assert_eq!(scenario.restores(), 1);
 
         let again = scenario
@@ -732,6 +786,43 @@ mod tests {
 
         assert_eq!(error.code(), "cancelled");
         assert!(!target.exists());
+        assert_eq!(scenario.job_statuses(), [JobStatus::Canceled]);
+    }
+
+    #[tokio::test]
+    async fn a_restore_waits_for_the_database_and_can_be_canceled_in_the_queue() {
+        let scenario = Scenario::new().await;
+        let new = NewJob {
+            kind: JobKind::Backup,
+            origin: JobOrigin::Schedule,
+            connection: "local",
+        };
+        let mut backup = Job::enqueue(&scenario.history, &new, Cancellation::new()).unwrap();
+        backup.admit(&file_key(&scenario.origin)).await.unwrap();
+        let cancellation = Cancellation::new();
+        let states = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&states);
+
+        let (result, ()) = tokio::join!(
+            scenario.restore_with(
+                overwrite("app.sqlite3"),
+                cancellation.clone(),
+                Arc::new(move |event| seen.lock().unwrap().push(event)),
+            ),
+            async {
+                tokio::time::sleep(Duration::from_millis(600)).await;
+                cancellation.cancel();
+            }
+        );
+
+        assert_eq!(result.unwrap_err().code(), "cancelled");
+        assert_eq!(states.lock().unwrap().len(), 1);
+        assert_eq!(note(&scenario.origin), "atual");
+        assert_eq!(scenario.restores(), 0);
+
+        backup.finish(None).unwrap();
+        scenario.restore(overwrite("app.sqlite3")).await.unwrap();
+        assert_eq!(note(&scenario.origin), "do backup");
     }
 
     #[tokio::test]

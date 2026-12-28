@@ -134,6 +134,8 @@ export class RestorePage {
   protected readonly confirmation = signal('');
 
   protected readonly phase = signal<Phase>('running');
+  protected readonly job = signal<string | null>(null);
+  protected readonly queued = signal(false);
   protected readonly stage = signal<RestoreStage | null>(null);
   protected readonly result = signal<RestoreResult | null>(null);
   protected readonly failure = signal<unknown>(null);
@@ -287,10 +289,14 @@ export class RestorePage {
   }
 
   protected cancel(): void {
+    const job = this.job();
+    if (!job) {
+      return;
+    }
     this.cancelling.set(true);
     this.cancelError.set(null);
     this.backend
-      .cancelRestore()
+      .cancelRestore(job)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (accepted) => this.cancelling.set(accepted),
@@ -341,6 +347,8 @@ export class RestorePage {
     if (!connection || !artifact) {
       return;
     }
+    this.job.set(null);
+    this.queued.set(false);
     this.stage.set(null);
     this.result.set(null);
     this.failure.set(null);
@@ -359,11 +367,18 @@ export class RestorePage {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (update) => {
-          if (update.kind === 'stage') {
-            this.stage.set(update.stage);
-          } else {
-            this.result.set(update.result);
-            this.phase.set('done');
+          switch (update.kind) {
+            case 'job':
+              this.job.set(update.id);
+              this.queued.set(update.state === 'queued');
+              break;
+            case 'stage':
+              this.stage.set(update.stage);
+              break;
+            case 'done':
+              this.result.set(update.result);
+              this.phase.set('done');
+              break;
           }
         },
         error: (error: unknown) => this.fail(error),

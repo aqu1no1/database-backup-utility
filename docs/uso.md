@@ -230,6 +230,7 @@ DBU_PG_PASSWORD='...' cargo run -p database-backup-cli -- backup run \
   formato, SGBD, versão do utilitário, SHA-256, tamanho, versões e runner, sem credenciais. Detalhes e
   limites em [`manifesto.md`](manifesto.md).
 - Cada execução (sucesso, falha ou cancelamento) é registrada no histórico SQLite.
+- Um dump interrompido não pode ser retomado: o arquivo parcial é apagado e o próximo backup começa do zero.
 - Destino padrão: `backups/` na pasta de dados do aplicativo (`~/.local/share/database-backup-utility/backups/` no Linux).
 - `--runner auto` usa o `pg_dump` instalado se for compatível; senão, o Docker.
 
