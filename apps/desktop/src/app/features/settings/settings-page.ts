@@ -11,16 +11,26 @@ import { Control } from '../../shared/ui/field/control';
 import { Field } from '../../shared/ui/field/field';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
 import { Segmented, SegmentedOption } from '../../shared/ui/segmented/segmented';
+import { RemotesSection } from './remotes-section';
 
 type Translate = (key: string) => string;
 
 /**
- * Configurações (S1): idioma e tema, que valem na hora, e executor e pasta padrão, gravados pelo
- * backend.
+ * Configurações (S1): idioma e tema, que valem na hora, executor e pasta padrão, gravados pelo
+ * backend, e os armazenamentos S3.
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [Button, Control, ErrorAlert, Field, PageHeader, Segmented, TranslocoDirective],
+  imports: [
+    Button,
+    Control,
+    ErrorAlert,
+    Field,
+    PageHeader,
+    RemotesSection,
+    Segmented,
+    TranslocoDirective,
+  ],
   host: { class: 'flex flex-col gap-7' },
   templateUrl: './settings-page.html',
 })

@@ -99,6 +99,12 @@ impl Connection {
 #[serde(transparent)]
 pub struct SecretText(String);
 
+impl SecretText {
+    pub(super) fn into_password(self) -> Option<Password> {
+        (!self.0.is_empty()).then(|| Password::new(self.0))
+    }
+}
+
 impl fmt::Debug for SecretText {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SecretText(***)")
@@ -409,8 +415,7 @@ fn validate(input: NewConnection) -> Result<Validated, BridgeError> {
     let user = user.ok_or_else(|| BridgeError::invalid("user"))?;
     let tls = tls.unwrap_or(Tls::Auto);
     let password = password
-        .filter(|secret| !secret.0.is_empty())
-        .map(|secret| Password::new(secret.0))
+        .and_then(SecretText::into_password)
         .ok_or_else(|| BridgeError::invalid("password"))?;
     let config = server_config(
         engine,

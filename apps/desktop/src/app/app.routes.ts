@@ -43,6 +43,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/schedules/schedules-page').then((m) => m.SchedulesPage),
   },
   {
+    path: 'schedules/new',
+    loadComponent: () =>
+      import('./features/schedules/schedule-form-page').then((m) => m.ScheduleFormPage),
+  },
+  {
     path: 'history',
     loadComponent: () => import('./features/history/history-page').then((m) => m.HistoryPage),
   },

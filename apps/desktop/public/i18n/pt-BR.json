@@ -73,8 +73,8 @@
   },
   "schedules": {
     "title": "Agendamentos",
-    "description": "Os agendamentos rodam pelo agendador do sistema, mesmo com o app fechado. Crie, remova e instale pela CLI; aqui você acompanha e pausa.",
-    "empty": "Nenhum agendamento. Crie o primeiro com o comando abaixo.",
+    "description": "Os agendamentos rodam pelo agendador do sistema, mesmo com o app fechado.",
+    "empty": "Nenhum agendamento. Crie o primeiro em Novo agendamento.",
     "loadError": "Não foi possível carregar os agendamentos.",
     "saveError": "Não foi possível alterar o agendamento.",
     "enabled": "Habilitado",
@@ -103,9 +103,68 @@
       "failed": "Falhou",
       "canceled": "Cancelada"
     },
-    "create": {
-      "title": "Criar e instalar",
-      "description": "O primeiro comando cria o agendamento; o segundo, uma vez só, instala o timer do sistema."
+    "new": "Novo agendamento",
+    "local": "Destino local",
+    "remote": "Destino local e S3: {{ name }}",
+    "remove": "Remover",
+    "removeLabel": "Remover o agendamento {{ name }}",
+    "removeDialog": {
+      "title": "Remover o agendamento {{ name }}?",
+      "description": "Os backups e o histórico são mantidos.",
+      "cancel": "Cancelar",
+      "confirm": "Remover"
+    },
+    "install": {
+      "title": "Instalar o timer do sistema",
+      "description": "Os agendamentos só rodam depois de instalar o timer. No Linux com systemd, execute uma vez no terminal, com a CLI instalada:"
+    },
+    "form": {
+      "title": "Novo agendamento",
+      "back": "Agendamentos",
+      "name": "Nome",
+      "nameHelp": "Letras, números, -, _ ou .",
+      "connection": "Conexão",
+      "choose": "Escolha…",
+      "time": "Horário",
+      "timeHelp": "No fuso horário do sistema.",
+      "remote": "Destino",
+      "remoteHelp": "O backup sempre fica na pasta local. Armazenamentos S3 são criados em Configurações.",
+      "onlyLocal": "Só na pasta local",
+      "days": "Dias",
+      "compress": "Compressão zstd",
+      "recipients": "Criptografia age",
+      "noRecipients": "Sem criptografia",
+      "chooseFile": "Escolher…",
+      "changeFile": "Trocar…",
+      "clearRecipients": "Não criptografar",
+      "recipientsHelp": "Arquivo com as chaves públicas de quem poderá abrir o backup.",
+      "save": "Criar agendamento",
+      "saving": "Salvando…",
+      "cancel": "Cancelar",
+      "loading": "Carregando as conexões…",
+      "loadError": "Não foi possível carregar as conexões",
+      "saveError": "Não foi possível criar o agendamento",
+      "noConnections": "Um agendamento precisa de uma conexão salva.",
+      "newConnection": "Nova conexão",
+      "errors": {
+        "required": "Campo obrigatório.",
+        "name": "Comece com letra ou número e use só letras, números, -, _ ou .",
+        "exists": "Já existe um agendamento com esse nome.",
+        "connection": "Esta conexão não pode ser usada. Confira se ela existe e tem a senha salva.",
+        "time": "Horário inválido.",
+        "days": "Escolha ao menos um dia.",
+        "remote": "Este armazenamento não existe mais.",
+        "recipientsFile": "O arquivo não tem chaves públicas age válidas."
+      },
+      "dayNames": {
+        "mon": "seg",
+        "tue": "ter",
+        "wed": "qua",
+        "thu": "qui",
+        "fri": "sex",
+        "sat": "sáb",
+        "sun": "dom"
+      }
     }
   },
   "settings": {
@@ -127,7 +186,56 @@
     "loadError": "Não foi possível ler as configurações",
     "saveError": "Não foi possível salvar",
     "saveErrorHelp": "O valor anterior foi mantido.",
-    "retry": "Tentar de novo"
+    "retry": "Tentar de novo",
+    "remotes": {
+      "title": "Armazenamentos S3",
+      "help": "Buckets da AWS ou compatíveis para onde os backups podem ser enviados.",
+      "add": "Adicionar",
+      "empty": "Nenhum armazenamento salvo.",
+      "test": "Testar",
+      "testLabel": "Testar o armazenamento {{ name }}",
+      "testOk": "Acesso OK",
+      "testError": "O teste falhou",
+      "remove": "Remover",
+      "removeLabel": "Remover o armazenamento {{ name }}",
+      "removeError": "Não foi possível remover",
+      "inUse": "Um agendamento usa este armazenamento. Remova o agendamento antes.",
+      "loadError": "Não foi possível carregar os armazenamentos",
+      "name": "Nome",
+      "bucket": "Bucket",
+      "bucketHelp": "Precisa já existir.",
+      "region": "Região",
+      "regionHelp": "Por exemplo us-east-1; no Cloudflare R2, auto.",
+      "prefix": "Pasta no bucket",
+      "prefixHelp": "Sem / no começo ou no fim.",
+      "endpoint": "Endpoint",
+      "endpointHelp": "Vazio para a AWS. Outros serviços: https://…",
+      "accessKeyId": "Access key ID",
+      "secretAccessKey": "Chave secreta",
+      "secretAccessKeyHelp": "Fica no keychain do sistema e não volta a aparecer.",
+      "saving": "Salvando…",
+      "saveError": "Não foi possível salvar o armazenamento",
+      "cancel": "Cancelar",
+      "saveWithoutTest": "Salvar sem testar",
+      "testAndSave": "Testar e salvar",
+      "removeDialog": {
+        "title": "Remover {{ name }}?",
+        "description": "A chave secreta sai do keychain. Os backups continuam no bucket.",
+        "cancel": "Voltar",
+        "confirm": "Remover armazenamento"
+      },
+      "errors": {
+        "required": "Campo obrigatório.",
+        "exists": "Já existe um armazenamento com esse nome.",
+        "name": "Comece com letra ou número e use só letras, números, -, _ ou .",
+        "bucket": "Nome de bucket inválido.",
+        "region": "Região inválida.",
+        "prefix": "Use pastas simples, sem / no começo ou no fim.",
+        "endpoint": "Use https://host. http só vale para localhost.",
+        "accessKeyId": "Access key ID inválido.",
+        "secretAccessKey": "Chave secreta inválida."
+      }
+    }
   },
   "connections": {
     "overline": "Conexões cadastradas: {{ count }}",
@@ -397,7 +505,17 @@
       "restore": "Restaurar…",
       "verifyError": "A verificação falhou",
       "notFound": "Backup não encontrado nesta conexão.",
-      "failedNote": "Este backup não pode ser restaurado."
+      "failedNote": "Este backup não pode ser restaurado.",
+      "upload": {
+        "title": "Enviar para o S3",
+        "remote": "Armazenamento",
+        "send": "Enviar",
+        "sending": "Enviando…",
+        "done": "Enviado e conferido em {{ name }}",
+        "plain": "Este backup não é criptografado: o serviço S3 terá acesso ao conteúdo.",
+        "exists": "Este backup já está no armazenamento.",
+        "error": "O envio falhou"
+      }
     }
   },
   "restores": {

@@ -144,6 +144,13 @@ Não há AppImage: para gerá-lo, o empacotador do Tauri baixa o `linuxdeploy-pl
 | `connections_list` | `listConnections()` | Perfis salvos pela CLI (`dbu connection add`) |
 | `schedules_list` | `listSchedules()` | Agendamentos com a próxima execução e o último resultado |
 | `schedules_set_enabled` | `setScheduleEnabled(name, enabled)` | Pausa ou reativa um agendamento e devolve a lista atualizada |
+| `schedules_add` | `addSchedule(schedule)` | Cria um agendamento no fuso do sistema e devolve a lista atualizada |
+| `schedules_remove` | `removeSchedule(name)` | Remove um agendamento, sem apagar backups |
+| `remotes_list` | `listRemotes()` | Armazenamentos S3 salvos, sem credenciais |
+| `remotes_add` | `addRemote(remote)` | Testa, se pedido, e salva; a chave secreta vai para o keychain |
+| `remotes_test` | `testRemote(name)` | Testa o acesso ao bucket |
+| `remotes_remove` | `removeRemote(name)` | Remove o cadastro e a chave secreta; recusa se um agendamento usar |
+| `remotes_upload` | `uploadBackup(remote, backup)` | Envia um backup do histórico e confere a integridade |
 | `settings_get` | `getSettings()` | Executor (`native` ou `docker`) e pasta padrão de backups; sem nada salvo, `native` e `backups/` na pasta de dados |
 | `settings_set` | `saveSettings()` | Grava as duas configurações na tabela `settings` do histórico (migration `0008_settings.sql`); a pasta precisa ser um caminho absoluto |
 | `connections_add` | `addConnection()` | Valida a conexão no Rust, guarda a senha no keychain, testa quando `test` é `true` e só então grava o perfil (servidor em `profiles`, SQLite em `file_profiles`) |

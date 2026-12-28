@@ -12,14 +12,18 @@ import { Tag } from '../../shared/ui/badge/tag';
 import { Button } from '../../shared/ui/button/button';
 import { Note } from '../../shared/ui/card/note';
 import { FilePicker } from '../../shared/ui/file-picker/file-picker';
+import { Control } from '../../shared/ui/field/control';
+import { Field } from '../../shared/ui/field/field';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
 
 @Component({
   selector: 'app-backup-detail-page',
   imports: [
     Button,
+    Control,
     DateTimePipe,
     ErrorAlert,
+    Field,
     FilePicker,
     FileSizePipe,
     Note,
@@ -49,6 +53,22 @@ export class BackupDetailPage {
   protected readonly verification = signal<Verification | null>(null);
   protected readonly verifyError = signal<unknown>(null);
 
+  protected readonly remotes = rxResource({ stream: () => this.backend.listRemotes() });
+  protected readonly chosenRemote = signal<string | null>(null);
+  protected readonly uploading = signal(false);
+  protected readonly uploadedTo = signal<string | null>(null);
+  protected readonly uploadError = signal<unknown>(null);
+
+  protected readonly remote = computed(() =>
+    this.remotes.hasValue()
+      ? (this.chosenRemote() ?? this.remotes.value()[0]?.name ?? null)
+      : null,
+  );
+  protected readonly alreadySent = computed(() => {
+    const error = this.uploadError();
+    return error instanceof AppError && error.params['reason'] === 'exists';
+  });
+
   protected readonly artifact = computed(() =>
     this.artifacts.hasValue()
       ? (this.artifacts.value().find(({ id }) => id === this.id()) ?? null)
@@ -64,6 +84,29 @@ export class BackupDetailPage {
     const code = this.artifact()?.errorCode;
     return code ? new AppError(code) : null;
   });
+
+  protected upload(): void {
+    const remote = this.remote();
+    if (!remote || this.uploading()) {
+      return;
+    }
+    this.uploading.set(true);
+    this.uploadedTo.set(null);
+    this.uploadError.set(null);
+    this.backend
+      .uploadBackup(remote, this.id())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.uploading.set(false);
+          this.uploadedTo.set(remote);
+        },
+        error: (error: unknown) => {
+          this.uploading.set(false);
+          this.uploadError.set(error);
+        },
+      });
+  }
 
   protected chooseIdentity(): void {
     this.backend

@@ -73,8 +73,8 @@
   },
   "schedules": {
     "title": "Schedules",
-    "description": "Schedules run through the system scheduler, even with the app closed. Create, remove and install them from the CLI; follow and pause them here.",
-    "empty": "No schedules. Create the first one with the command below.",
+    "description": "Schedules run through the system scheduler, even with the app closed.",
+    "empty": "No schedules. Create the first one with New schedule.",
     "loadError": "Could not load the schedules.",
     "saveError": "Could not change the schedule.",
     "enabled": "Enabled",
@@ -103,9 +103,68 @@
       "failed": "Failed",
       "canceled": "Cancelled"
     },
-    "create": {
-      "title": "Create and install",
-      "description": "The first command creates the schedule; the second one, only once, installs the system timer."
+    "new": "New schedule",
+    "local": "Local destination",
+    "remote": "Local destination and S3: {{ name }}",
+    "remove": "Remove",
+    "removeLabel": "Remove schedule {{ name }}",
+    "removeDialog": {
+      "title": "Remove schedule {{ name }}?",
+      "description": "Backups and history are kept.",
+      "cancel": "Cancel",
+      "confirm": "Remove"
+    },
+    "install": {
+      "title": "Install the system timer",
+      "description": "Schedules only run after the timer is installed. On Linux with systemd, run this once in a terminal, with the CLI installed:"
+    },
+    "form": {
+      "title": "New schedule",
+      "back": "Schedules",
+      "name": "Name",
+      "nameHelp": "Letters, numbers, -, _ or .",
+      "connection": "Connection",
+      "choose": "Choose…",
+      "time": "Time",
+      "timeHelp": "In the system time zone.",
+      "remote": "Destination",
+      "remoteHelp": "The backup always stays in the local folder. S3 storages are created in Settings.",
+      "onlyLocal": "Local folder only",
+      "days": "Days",
+      "compress": "zstd compression",
+      "recipients": "age encryption",
+      "noRecipients": "No encryption",
+      "chooseFile": "Choose…",
+      "changeFile": "Change…",
+      "clearRecipients": "Do not encrypt",
+      "recipientsHelp": "File with the public keys of whoever may open the backup.",
+      "save": "Create schedule",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "loading": "Loading the connections…",
+      "loadError": "Could not load the connections",
+      "saveError": "Could not create the schedule",
+      "noConnections": "A schedule needs a saved connection.",
+      "newConnection": "New connection",
+      "errors": {
+        "required": "Required field.",
+        "name": "Start with a letter or number and use only letters, numbers, -, _ or .",
+        "exists": "A schedule with this name already exists.",
+        "connection": "This connection cannot be used. Check that it exists and has a saved password.",
+        "time": "Invalid time.",
+        "days": "Choose at least one day.",
+        "remote": "This storage no longer exists.",
+        "recipientsFile": "The file has no valid age public keys."
+      },
+      "dayNames": {
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat",
+        "sun": "Sun"
+      }
     }
   },
   "settings": {
@@ -127,7 +186,56 @@
     "loadError": "The settings could not be read",
     "saveError": "The change could not be saved",
     "saveErrorHelp": "The previous value was kept.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "remotes": {
+      "title": "S3 storages",
+      "help": "AWS or compatible buckets where backups can be sent.",
+      "add": "Add",
+      "empty": "No saved storage.",
+      "test": "Test",
+      "testLabel": "Test storage {{ name }}",
+      "testOk": "Access OK",
+      "testError": "The test failed",
+      "remove": "Remove",
+      "removeLabel": "Remove storage {{ name }}",
+      "removeError": "Could not remove it",
+      "inUse": "A schedule uses this storage. Remove the schedule first.",
+      "loadError": "Could not load the storages",
+      "name": "Name",
+      "bucket": "Bucket",
+      "bucketHelp": "It must already exist.",
+      "region": "Region",
+      "regionHelp": "For example us-east-1; on Cloudflare R2, auto.",
+      "prefix": "Folder in the bucket",
+      "prefixHelp": "No / at the start or end.",
+      "endpoint": "Endpoint",
+      "endpointHelp": "Empty for AWS. Other services: https://…",
+      "accessKeyId": "Access key ID",
+      "secretAccessKey": "Secret key",
+      "secretAccessKeyHelp": "Kept in the system keychain and never shown again.",
+      "saving": "Saving…",
+      "saveError": "Could not save the storage",
+      "cancel": "Cancel",
+      "saveWithoutTest": "Save without testing",
+      "testAndSave": "Test and save",
+      "removeDialog": {
+        "title": "Remove {{ name }}?",
+        "description": "The secret key leaves the keychain. The backups stay in the bucket.",
+        "cancel": "Back",
+        "confirm": "Remove storage"
+      },
+      "errors": {
+        "required": "Required field.",
+        "exists": "A storage with this name already exists.",
+        "name": "Start with a letter or number and use only letters, numbers, -, _ or .",
+        "bucket": "Invalid bucket name.",
+        "region": "Invalid region.",
+        "prefix": "Use simple folders, with no / at the start or end.",
+        "endpoint": "Use https://host. http is only allowed for localhost.",
+        "accessKeyId": "Invalid access key ID.",
+        "secretAccessKey": "Invalid secret key."
+      }
+    }
   },
   "connections": {
     "overline": "Saved connections: {{ count }}",
@@ -397,7 +505,17 @@
       "restore": "Restore…",
       "verifyError": "Verification failed",
       "notFound": "Backup not found for this connection.",
-      "failedNote": "This backup cannot be restored."
+      "failedNote": "This backup cannot be restored.",
+      "upload": {
+        "title": "Send to S3",
+        "remote": "Storage",
+        "send": "Send",
+        "sending": "Sending…",
+        "done": "Sent and checked in {{ name }}",
+        "plain": "This backup is not encrypted: the S3 service will be able to read it.",
+        "exists": "This backup is already in the storage.",
+        "error": "The upload failed"
+      }
     }
   },
   "restores": {

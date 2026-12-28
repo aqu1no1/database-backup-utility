@@ -1,5 +1,6 @@
 pub mod backups;
 pub mod connections;
+pub mod remotes;
 pub mod restores;
 pub mod schedules;
 

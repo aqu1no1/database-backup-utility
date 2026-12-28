@@ -4,8 +4,8 @@ use std::sync::Arc;
 use database_backup_history::{History, JobKind};
 use database_backup_operations::Cancellation;
 use database_backup_operations::desktop::{
-    self, BridgeError, HISTORY_LIMIT, HistoryItem, Settings, backups, connections, restores,
-    schedules,
+    self, BridgeError, HISTORY_LIMIT, HistoryItem, Settings, backups, connections, remotes,
+    restores, schedules,
 };
 use database_backup_operations::keychain::Keychain;
 use tauri::State;
@@ -82,6 +82,43 @@ pub async fn schedules_set_enabled(
     enabled: bool,
 ) -> Result<Vec<schedules::Schedule>, BridgeError> {
     with_history(move |history, _| schedules::set_enabled(history, &name, enabled)).await
+}
+
+#[tauri::command]
+pub async fn schedules_add(
+    schedule: schedules::NewSchedule,
+) -> Result<Vec<schedules::Schedule>, BridgeError> {
+    with_history(move |history, path| schedules::add(history, path, schedule)).await
+}
+
+#[tauri::command]
+pub async fn schedules_remove(name: String) -> Result<Vec<schedules::Schedule>, BridgeError> {
+    with_history(move |history, _| schedules::remove(history, &name)).await
+}
+
+#[tauri::command]
+pub async fn remotes_list() -> Result<Vec<remotes::Remote>, BridgeError> {
+    with_history(|history, _| remotes::list(history)).await
+}
+
+#[tauri::command]
+pub async fn remotes_add(remote: remotes::NewRemote) -> Result<Vec<remotes::Remote>, BridgeError> {
+    remotes::add(history_path()?, Keychain::system(), remote).await
+}
+
+#[tauri::command]
+pub async fn remotes_test(name: String) -> Result<(), BridgeError> {
+    remotes::test(history_path()?, Keychain::system(), name).await
+}
+
+#[tauri::command]
+pub async fn remotes_remove(name: String) -> Result<Vec<remotes::Remote>, BridgeError> {
+    remotes::remove(history_path()?, Keychain::system(), name).await
+}
+
+#[tauri::command]
+pub async fn remotes_upload(name: String, backup: String) -> Result<(), BridgeError> {
+    remotes::upload(history_path()?, Keychain::system(), name, backup).await
 }
 
 #[tauri::command]

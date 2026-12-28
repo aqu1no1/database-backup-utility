@@ -11,6 +11,9 @@ import {
   EngineCapabilities,
   HistoryItem,
   NewConnection,
+  NewRemote,
+  NewSchedule,
+  Remote,
   RestoreRequest,
   RestoreUpdate,
   Schedule,
@@ -31,6 +34,7 @@ import {
   parseRestoreEvent,
   parseRestoreResult,
   parseFlag,
+  parseRemotes,
   parseSchedules,
   parseSettings,
   parseText,
@@ -146,6 +150,34 @@ export class TauriBackend implements Backend {
 
   setScheduleEnabled(name: string, enabled: boolean): Observable<readonly Schedule[]> {
     return this.call('schedules_set_enabled', parseSchedules, { name, enabled });
+  }
+
+  addSchedule(schedule: NewSchedule): Observable<readonly Schedule[]> {
+    return this.call('schedules_add', parseSchedules, { schedule });
+  }
+
+  removeSchedule(name: string): Observable<readonly Schedule[]> {
+    return this.call('schedules_remove', parseSchedules, { name });
+  }
+
+  listRemotes(): Observable<readonly Remote[]> {
+    return this.call('remotes_list', parseRemotes);
+  }
+
+  addRemote(remote: NewRemote): Observable<readonly Remote[]> {
+    return this.call('remotes_add', parseRemotes, { remote });
+  }
+
+  testRemote(name: string): Observable<void> {
+    return this.call('remotes_test', parseNothing, { name });
+  }
+
+  removeRemote(name: string): Observable<readonly Remote[]> {
+    return this.call('remotes_remove', parseRemotes, { name });
+  }
+
+  uploadBackup(remote: string, backup: string): Observable<void> {
+    return this.call('remotes_upload', parseNothing, { name: remote, backup });
   }
 
   getSettings(): Observable<Settings> {

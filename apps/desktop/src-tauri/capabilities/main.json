@@ -1,6 +1,6 @@
 {
   "identifier": "main",
-  "description": "Janela principal: abrir e salvar arquivos pelo diálogo do sistema, ler o histórico e as configurações, gerenciar as conexões, ver e pausar agendamentos e fazer, cancelar e verificar backups e restaurá-los.",
+  "description": "Janela principal: abrir e salvar arquivos pelo diálogo do sistema, ler o histórico e as configurações, gerenciar as conexões, gerenciar agendamentos e armazenamentos S3 e fazer, cancelar e verificar backups e restaurá-los.",
   "windows": ["main"],
   "permissions": [
     "dialog:allow-open",
@@ -20,6 +20,13 @@
     "allow-restore-cancel",
     "allow-schedules-list",
     "allow-schedules-set-enabled",
+    "allow-schedules-add",
+    "allow-schedules-remove",
+    "allow-remotes-list",
+    "allow-remotes-add",
+    "allow-remotes-test",
+    "allow-remotes-remove",
+    "allow-remotes-upload",
     "allow-keys-generate",
     "allow-keys-public",
     "allow-settings-get",

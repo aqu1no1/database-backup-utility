@@ -39,7 +39,7 @@ describe('BackupDetailPage', () => {
       await fixture.whenStable();
     }
 
-    return { element, button, press };
+    return { backend, element, button, press };
   }
 
   it('verifies a backup and shows the checksum and the manifest', async () => {
@@ -80,5 +80,26 @@ describe('BackupDetailPage', () => {
     expect(element.textContent).toContain('Este backup não pode ser restaurado.');
     expect(element.textContent).not.toContain('Verificar');
     expect(element.textContent).not.toContain('Restaurar…');
+  });
+
+  it('sends the backup to S3 and explains when it is already there', async () => {
+    const { backend, element, press } = await render('loja', 'bkp_01JC7P1F6R');
+
+    await press('Enviar');
+    expect(backend.uploads).toEqual([{ remote: 'nuvem', backup: 'bkp_01JC7P1F6R' }]);
+    expect(element.textContent).toContain('Enviado e conferido em nuvem');
+
+    await press('Enviar');
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('já está');
+  });
+
+  it('hides the upload when there is no S3 storage', async () => {
+    const { element } = await render(
+      'loja',
+      'bkp_01JC7P1F6R',
+      (backend) => (backend.remotes = []),
+    );
+
+    expect(element.textContent).not.toContain('Enviar para o S3');
   });
 });

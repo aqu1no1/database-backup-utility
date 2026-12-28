@@ -53,11 +53,19 @@ arquivo. A versão atual é mantida: `<banco>__previous_<data>` no PostgreSQL e
 Em **Configurações** ficam o tema (escuro, padrão, ou claro), o idioma (`pt-BR` ou `en-US`, sem
 reiniciar), o executor das ferramentas e a pasta padrão de backups.
 
+## Agendamentos e S3
+
+Em **Agendamentos**, crie, pause e remova backups recorrentes. Em **Configurações**, cadastre e teste
+armazenamentos S3; a chave secreta fica no keychain. Um agendamento pode enviar cada backup ao S3, e o
+detalhe de um backup tem o envio manual.
+
 ## Limites atuais
 
 - Uma operação por vez. Fechar o app interrompe o que estiver em andamento.
-- Agendamentos mostra a próxima execução e o último resultado e permite pausar. Criar, remover e instalar
-  é pela CLI (ver [agendamento](agendamento.md)).
+- Os agendamentos só rodam depois de instalar o timer do sistema pela CLI, com `dbu schedule install` (ver
+  [agendamento](agendamento.md)). O app usa o fuso do sistema; outro fuso ou janela, só pela CLI.
+- Listar, baixar e limpar os backups que estão no S3 é pela CLI (ver
+  [armazenamento S3](armazenamento-s3.md)). Um envio em andamento não pode ser cancelado pelo app.
 - Conexões SQLite criadas no app ainda não aparecem no `dbu connection list`.
 - O restore mostra as etapas, mas não uma porcentagem.
 - Sem atualização automática: instale o `.deb` da versão nova por cima.

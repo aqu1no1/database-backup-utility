@@ -1,0 +1,9 @@
+[
+  {
+    "name": "nuvem",
+    "bucket": "meus-backups",
+    "region": "us-east-1",
+    "prefix": "database-backup-utility",
+    "endpoint": "https://s3.example.com"
+  }
+]

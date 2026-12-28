@@ -259,9 +259,34 @@ export interface Schedule {
   readonly time: string;
   readonly days: readonly Weekday[];
   readonly timezone: string;
+  readonly remote: string | null;
   readonly enabled: boolean;
   readonly nextRunAt: string;
   readonly lastRun: ScheduleRun | null;
+}
+
+export interface NewSchedule {
+  readonly name: string;
+  readonly connection: string;
+  readonly time: string;
+  readonly days: readonly Weekday[];
+  readonly compress: boolean;
+  readonly recipientsFile: string | null;
+  readonly remote: string | null;
+}
+
+export interface Remote {
+  readonly name: string;
+  readonly bucket: string;
+  readonly region: string;
+  readonly prefix: string;
+  readonly endpoint: string | null;
+}
+
+export interface NewRemote extends Remote {
+  readonly accessKeyId: string;
+  readonly secretAccessKey: string;
+  readonly test: boolean;
 }
 
 export type ToolRunner = 'native' | 'docker';

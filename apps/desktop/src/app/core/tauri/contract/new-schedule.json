@@ -1,0 +1,12 @@
+{
+  "name": "noite",
+  "connection": "app-local",
+  "time": "02:30",
+  "days": [
+    "mon",
+    "fri"
+  ],
+  "compress": true,
+  "recipientsFile": null,
+  "remote": null
+}

@@ -19,6 +19,7 @@ Seção versionada: `[X.Y.Z] - AAAA-MM-DD`
 O workflow manual rejeita releases sem seção publicada e sem mudanças reais. -->
 
 ### Added
+- Desktop: cria e remove agendamentos, cadastra e testa armazenamentos S3 em Configurações e envia um backup ao S3 pela tela de detalhe.
 - Armazenamento S3 compatível, opcional: `dbu remote add|list|remove|test|upload|backups|download`, com envio em partes e SHA-256 conferido na ida e na volta. `dbu schedule add --remote` envia os backups agendados. `dbu remote prune` mostra os backups antigos e só apaga com `--apply`. Novo código de saída 13.
 - Agendamento de backups com o desktop fechado: `dbu schedule add|list|pause|resume|remove|runs`, com horário, dias, fuso e janela de atraso. `dbu schedule install` cria o timer do systemd no Linux; cron, launchd e Agendador de Tarefas estão em `docs/agendamento.md`. O desktop lista os agendamentos e permite pausar.
 - Fila de jobs no desktop: até dois backups ou restaurações ao mesmo tempo e só um por banco. O excedente espera como "Na fila" e pode ser cancelado antes de começar. Antes, uma segunda operação era recusada.
