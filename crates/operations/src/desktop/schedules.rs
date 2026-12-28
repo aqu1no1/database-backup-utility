@@ -1,12 +1,13 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use database_backup_history::{History, is_valid_profile_name};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
 use super::{BridgeError, settings, started_at};
+use crate::scheduler::{self, TimerState};
 use crate::schedules::{self, DEFAULT_WINDOW_MINUTES};
-use crate::{ErrorCode, remotes};
+use crate::{ErrorCode, OperationError, remotes};
 
 const DAYS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
@@ -147,7 +148,35 @@ pub fn remove(history: &History, name: &str) -> Result<Vec<Schedule>, BridgeErro
     list(history)
 }
 
-fn field_error(error: &crate::OperationError, field: &str) -> BridgeError {
+pub fn timer() -> Result<TimerState, BridgeError> {
+    Ok(scheduler::state(&bundled_cli()?))
+}
+
+pub fn set_timer(enabled: bool) -> Result<TimerState, BridgeError> {
+    let executable = bundled_cli()?;
+    let changed = if enabled {
+        if !executable.is_file() {
+            return Err(BridgeError::new(ErrorCode::ToolUnavailable));
+        }
+        scheduler::install(&executable).map(|_| ())
+    } else {
+        scheduler::uninstall().map(|_| ())
+    };
+    changed.map_err(|error| BridgeError::from(&error))?;
+    Ok(scheduler::state(&executable))
+}
+
+fn bundled_cli() -> Result<PathBuf, BridgeError> {
+    std::env::current_exe()
+        .map(|executable| cli_beside(&executable))
+        .map_err(|error| BridgeError::from(&OperationError::internal(&error)))
+}
+
+fn cli_beside(executable: &Path) -> PathBuf {
+    executable.with_file_name(format!("dbu{}", std::env::consts::EXE_SUFFIX))
+}
+
+fn field_error(error: &OperationError, field: &str) -> BridgeError {
     match error.code() {
         ErrorCode::InvalidInput => BridgeError::invalid(field),
         _ => BridgeError::from(error),
@@ -184,6 +213,11 @@ mod tests {
         "/../../apps/desktop/src/app/core/tauri/contract/schedules.json"
     ));
 
+    const TIMER_STATES: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../apps/desktop/src/app/core/tauri/contract/timer-states.json"
+    ));
+
     fn stored(name: &str, weekdays: u8, enabled: bool) -> database_backup_history::Schedule {
         database_backup_history::Schedule {
             name: name.to_owned(),
@@ -202,6 +236,30 @@ mod tests {
             last_run_at: None,
             remote: None,
         }
+    }
+
+    #[test]
+    fn the_timer_only_uses_the_cli_shipped_with_the_app() {
+        let expected = format!("dbu{}", std::env::consts::EXE_SUFFIX);
+        for executable in [
+            "/usr/bin/database-backup-desktop",
+            "/usr/bin/database-backup-desktop (deleted)",
+        ] {
+            assert_eq!(
+                cli_beside(Path::new(executable)),
+                Path::new("/usr/bin").join(&expected)
+            );
+        }
+        let states = [
+            TimerState::Installed,
+            TimerState::Available,
+            TimerState::MissingCli,
+            TimerState::Unsupported,
+        ];
+        assert_eq!(
+            serde_json::to_value(states).unwrap(),
+            serde_json::from_str::<Value>(TIMER_STATES).unwrap()
+        );
     }
 
     #[test]

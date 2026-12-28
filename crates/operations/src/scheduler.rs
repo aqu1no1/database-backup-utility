@@ -1,11 +1,15 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use database_backup_history::DATA_DIR_ENV;
 use directories::BaseDirs;
+use serde::Serialize;
 
 use crate::{ErrorCode, OperationError};
 
 pub const UNIT_NAME: &str = "database-backup-utility";
+
+const SYSTEMD_RUNTIME: &str = "/run/systemd/system";
 
 const TIMER: &str = "[Unit]
 Description=Database Backup Utility: verifica os agendamentos a cada minuto
@@ -18,9 +22,36 @@ AccuracySec=1s
 WantedBy=timers.target
 ";
 
-pub fn install(executable: &Path, data_dir: Option<&Path>) -> Result<PathBuf, OperationError> {
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TimerState {
+    Installed,
+    Available,
+    MissingCli,
+    Unsupported,
+}
+
+#[must_use]
+pub fn state(executable: &Path) -> TimerState {
+    if is_installed() {
+        TimerState::Installed
+    } else if !cfg!(target_os = "linux") || !Path::new(SYSTEMD_RUNTIME).exists() {
+        TimerState::Unsupported
+    } else if executable.is_file() {
+        TimerState::Available
+    } else {
+        TimerState::MissingCli
+    }
+}
+
+pub fn install(executable: &Path) -> Result<PathBuf, OperationError> {
     ensure_supported()?;
-    let service = service_unit(executable, data_dir)?;
+    let data_dir = std::env::var_os(DATA_DIR_ENV)
+        .filter(|value| !value.is_empty())
+        .map(std::path::absolute)
+        .transpose()
+        .map_err(|error| OperationError::internal(&error))?;
+    let service = service_unit(executable, data_dir.as_deref())?;
     let directory = unit_dir()?;
     std::fs::create_dir_all(&directory).map_err(|error| OperationError::internal(&error))?;
     let (service_path, timer_path) = unit_paths(&directory);

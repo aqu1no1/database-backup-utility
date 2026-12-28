@@ -33,6 +33,7 @@ import {
   RestoreUpdate,
   Schedule,
   Settings,
+  TimerState,
   Verification,
 } from './backend.models';
 import {
@@ -58,6 +59,7 @@ export class MockBackend implements Backend {
   connections: readonly Connection[] = MOCK_CONNECTIONS;
   history: readonly HistoryItem[] = MOCK_HISTORY;
   schedules: readonly Schedule[] = MOCK_SCHEDULES;
+  timer: TimerState = 'available';
   remotes: readonly Remote[] = MOCK_REMOTES;
   readonly uploads: { readonly remote: string; readonly backup: string }[] = [];
   artifacts: Record<string, readonly Artifact[]> = { ...MOCK_ARTIFACTS };
@@ -396,6 +398,17 @@ export class MockBackend implements Backend {
     return this.respond('removeSchedule', () => {
       this.schedules = this.schedules.filter((schedule) => schedule.name !== name);
       return this.schedules;
+    });
+  }
+
+  getTimer(): Observable<TimerState> {
+    return this.respond('getTimer', () => this.timer);
+  }
+
+  setTimer(enabled: boolean): Observable<TimerState> {
+    return this.respond('setTimer', () => {
+      this.timer = enabled ? 'installed' : 'available';
+      return this.timer;
     });
   }
 

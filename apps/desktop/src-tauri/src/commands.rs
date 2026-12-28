@@ -8,6 +8,7 @@ use database_backup_operations::desktop::{
     restores, schedules,
 };
 use database_backup_operations::keychain::Keychain;
+use database_backup_operations::scheduler::TimerState;
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -16,13 +17,22 @@ where
     T: Send + 'static,
     F: FnOnce(&History, &Path) -> Result<T, BridgeError> + Send + 'static,
 {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         let path = History::default_path()?;
         let history = History::open(&path)?;
         task(&history, &path)
     })
     .await
-    .map_err(|_| BridgeError::internal())?
+}
+
+async fn blocking<T, F>(task: F) -> Result<T, BridgeError>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, BridgeError> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(task)
+        .await
+        .map_err(|_| BridgeError::internal())?
 }
 
 fn history_path() -> Result<PathBuf, BridgeError> {
@@ -94,6 +104,16 @@ pub async fn schedules_add(
 #[tauri::command]
 pub async fn schedules_remove(name: String) -> Result<Vec<schedules::Schedule>, BridgeError> {
     with_history(move |history, _| schedules::remove(history, &name)).await
+}
+
+#[tauri::command]
+pub async fn schedules_timer() -> Result<TimerState, BridgeError> {
+    blocking(schedules::timer).await
+}
+
+#[tauri::command]
+pub async fn schedules_set_timer(enabled: bool) -> Result<TimerState, BridgeError> {
+    blocking(move || schedules::set_timer(enabled)).await
 }
 
 #[tauri::command]

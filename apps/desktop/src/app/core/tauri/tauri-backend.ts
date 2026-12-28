@@ -18,6 +18,7 @@ import {
   RestoreUpdate,
   Schedule,
   Settings,
+  TimerState,
   Verification,
 } from '../backend/backend.models';
 import {
@@ -39,6 +40,7 @@ import {
   parseSettings,
   parseText,
   parseTexts,
+  parseTimerState,
   parseVerification,
   toAppError,
 } from './tauri-contract';
@@ -158,6 +160,14 @@ export class TauriBackend implements Backend {
 
   removeSchedule(name: string): Observable<readonly Schedule[]> {
     return this.call('schedules_remove', parseSchedules, { name });
+  }
+
+  getTimer(): Observable<TimerState> {
+    return this.call('schedules_timer', parseTimerState);
+  }
+
+  setTimer(enabled: boolean): Observable<TimerState> {
+    return this.call('schedules_set_timer', parseTimerState, { enabled });
   }
 
   listRemotes(): Observable<readonly Remote[]> {

@@ -19,7 +19,8 @@ sudo apt install "./database-backup-desktop-linux-x86_64-$VERSION.deb"
 ```
 
 O app aparece no menu como **Database Backup Utility**. No terminal, o comando é
-`database-backup-desktop`. Para remover: `sudo apt remove database-backup-utility`. A remoção não apaga
+`database-backup-desktop`. O pacote também instala a CLI, em `/usr/bin/dbu`. Antes de remover o pacote,
+desative o timer em **Agendamentos**. Para remover: `sudo apt remove database-backup-utility`. A remoção não apaga
 backups, conexões nem histórico.
 
 ## Antes de começar
@@ -63,8 +64,8 @@ detalhe de um backup tem o envio manual.
 
 - Até duas operações ao mesmo tempo e uma por banco; as demais esperam na fila. Fechar o app interrompe o
   que estiver em andamento.
-- Os agendamentos só rodam depois de instalar o timer do sistema pela CLI, com `dbu schedule install` (ver
-  [agendamento](agendamento.md)). O app usa o fuso do sistema; outro fuso ou janela, só pela CLI.
+- Os agendamentos só rodam depois de ativar o timer do sistema em **Agendamentos**, o que exige Linux com
+  systemd (ver [agendamento](agendamento.md)). O app usa o fuso do sistema; outro fuso ou janela, só pela CLI.
 - Listar, baixar e limpar os backups que estão no S3 é pela CLI (ver
   [armazenamento S3](armazenamento-s3.md)). Um envio em andamento não pode ser cancelado pelo app.
 - Conexões SQLite criadas no app ainda não aparecem no `dbu connection list`.

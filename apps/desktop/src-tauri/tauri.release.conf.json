@@ -12,9 +12,11 @@
       "deb": {
         "section": "database",
         "files": {
+          "/usr/bin/dbu": "../../../target/release/dbu",
           "/usr/share/doc/database-backup-utility/LICENSE-MIT": "../../../LICENSE-MIT",
           "/usr/share/doc/database-backup-utility/LICENSE-APACHE": "../../../LICENSE-APACHE",
           "/usr/share/doc/database-backup-utility/THIRD-PARTY-LICENSES.md": "../../../target/licenses/THIRD-PARTY-LICENSES.md",
+          "/usr/share/doc/database-backup-utility/THIRD-PARTY-LICENSES-CLI.md": "../../../target/licenses/THIRD-PARTY-LICENSES-CLI.md",
           "/usr/share/doc/database-backup-utility/THIRD-PARTY-LICENSES-WEB.txt": "../../../target/licenses/THIRD-PARTY-LICENSES-WEB.txt"
         }
       }

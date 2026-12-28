@@ -16,6 +16,7 @@ import {
   RestoreUpdate,
   Schedule,
   Settings,
+  TimerState,
   Verification,
 } from './backend.models';
 
@@ -45,6 +46,8 @@ export interface Backend {
   setScheduleEnabled(name: string, enabled: boolean): Observable<readonly Schedule[]>;
   addSchedule(schedule: NewSchedule): Observable<readonly Schedule[]>;
   removeSchedule(name: string): Observable<readonly Schedule[]>;
+  getTimer(): Observable<TimerState>;
+  setTimer(enabled: boolean): Observable<TimerState>;
   listRemotes(): Observable<readonly Remote[]>;
   addRemote(remote: NewRemote): Observable<readonly Remote[]>;
   testRemote(name: string): Observable<void>;

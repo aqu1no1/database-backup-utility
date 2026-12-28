@@ -77,10 +77,43 @@ describe('SchedulesPage', () => {
     expect(element.querySelectorAll('li')).toHaveLength(1);
   });
 
-  it('shows how to install the timer when there is no schedule', async () => {
-    const { element } = await render((backend) => (backend.schedules = []));
+  function button(element: HTMLElement, label: string): HTMLButtonElement | undefined {
+    return [...element.querySelectorAll('button')].find(
+      (candidate) => candidate.textContent?.trim() === label,
+    );
+  }
 
+  it('turns the system timer on and off', async () => {
+    const { fixture, backend, element } = await render((backend) => (backend.schedules = []));
     expect(element.textContent).toContain('Nenhum agendamento.');
-    expect(element.textContent).toContain('dbu schedule install');
+    expect(element.textContent).toContain('Inativo');
+
+    button(element, 'Ativar')?.click();
+    await fixture.whenStable();
+    expect(backend.timer).toBe('installed');
+    expect(element.textContent).toContain('Ativo');
+
+    button(element, 'Desativar')?.click();
+    await fixture.whenStable();
+    expect(backend.timer).toBe('available');
+  });
+
+  it('explains when the timer cannot be turned on from the app', async () => {
+    const { element } = await render((backend) => (backend.timer = 'unsupported'));
+
+    expect(element.textContent).toContain('systemd');
+    expect(button(element, 'Ativar')).toBeUndefined();
+  });
+
+  it('keeps the state when turning the timer on fails', async () => {
+    const { fixture, element } = await render((backend) =>
+      backend.failWith('setTimer', 'internal'),
+    );
+
+    button(element, 'Ativar')?.click();
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role="alert"]')).not.toBeNull();
+    expect(button(element, 'Ativar')?.disabled).toBe(false);
   });
 });
