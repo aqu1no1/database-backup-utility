@@ -98,6 +98,26 @@ pub async fn run(args: BackupArgs) -> ExitCode {
         },
         None => (engine, source, profile),
     };
+    let saved_file = match profile.as_deref().map(crate::profiles::sqlite_source) {
+        Some(Ok(path)) => path,
+        Some(Err(code)) => return code,
+        None => None,
+    };
+    let (engine, source, profile) = match saved_file {
+        Some(path) => {
+            if engine.is_some_and(|engine| engine != EngineArg::Sqlite)
+                || !server.is_empty()
+                || runner.is_some()
+            {
+                return fail(
+                    exit::INVALID_INPUT,
+                    "o perfil é de um arquivo SQLite: opções de conexão, --runner e outro SGBD não valem",
+                );
+            }
+            (Some(EngineArg::Sqlite), Some(path), None)
+        }
+        None => (engine, source, profile),
+    };
     let runner = runner.unwrap_or(RunnerArg::Auto);
     let profile = match crate::profiles::load(profile.as_deref()) {
         Ok(profile) => profile,

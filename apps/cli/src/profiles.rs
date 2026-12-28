@@ -7,7 +7,9 @@ use database_backup_core::{
     CredentialStore, DatabaseEngine, MongoConnectionConfig, MysqlConnectionConfig, SecretError,
     read_password_file,
 };
-use database_backup_history::{ConnectionProfile, History, HistoryError, is_valid_profile_name};
+use database_backup_history::{
+    ConnectionProfile, History, HistoryError, SqliteProfile, is_valid_profile_name,
+};
 use database_backup_operations::keychain::Keychain;
 use serde::Serialize;
 
@@ -15,7 +17,7 @@ use crate::output::{fail, success};
 use crate::{ConnectionArgs, EngineArg, TlsArg, describe, exit};
 
 pub const SQLITE_UNSUPPORTED: &str =
-    "perfis de conexão não suportam SQLite; use --source ou --target com o arquivo";
+    "perfis de servidor não suportam SQLite; informe o arquivo com --source, --to ou --target";
 
 #[derive(Debug, Default, Args)]
 pub struct ConnectionOptions {
@@ -164,20 +166,60 @@ fn history() -> Result<History, ExitCode> {
         .map_err(|error| fail(exit::FAILURE, &describe(&error)))
 }
 
-pub fn list_all() -> Result<Vec<ConnectionProfile>, ExitCode> {
+pub struct SavedProfile {
+    pub name: String,
+    pub description: String,
+}
+
+pub fn list_all() -> Result<Vec<SavedProfile>, ExitCode> {
+    let history = history()?;
+    let servers = history.list_profiles().map_err(history_failure)?;
+    let files = history.list_sqlite_profiles().map_err(history_failure)?;
+    let mut saved: Vec<SavedProfile> = servers
+        .into_iter()
+        .map(|profile| SavedProfile {
+            description: format!(
+                "{} {} em {}",
+                profile.engine, profile.database_name, profile.host
+            ),
+            name: profile.name,
+        })
+        .chain(files.into_iter().map(|profile| SavedProfile {
+            description: format!("sqlite {}", profile.path),
+            name: profile.name,
+        }))
+        .collect();
+    saved.sort_by(|left, right| left.name.cmp(&right.name));
+    Ok(saved)
+}
+
+pub fn sqlite_source(name: &str) -> Result<Option<PathBuf>, ExitCode> {
+    if !is_valid_profile_name(name) {
+        return Ok(None);
+    }
     history()?
-        .list_profiles()
-        .map_err(|error| fail(exit::FAILURE, &describe(&error)))
+        .get_sqlite_profile(name)
+        .map(|profile| profile.map(|profile| PathBuf::from(profile.path)))
+        .map_err(history_failure)
+}
+
+fn history_failure(error: HistoryError) -> ExitCode {
+    fail(exit::FAILURE, &describe(&error))
 }
 
 pub fn exists(name: &str) -> Result<bool, ExitCode> {
     if !is_valid_profile_name(name) {
         return Ok(false);
     }
-    history()?
+    let history = history()?;
+    Ok(history
         .get_profile(name)
-        .map(|profile| profile.is_some())
-        .map_err(|error| fail(exit::FAILURE, &describe(&error)))
+        .map_err(history_failure)?
+        .is_some()
+        || history
+            .get_sqlite_profile(name)
+            .map_err(history_failure)?
+            .is_some())
 }
 
 pub fn load(name: Option<&str>) -> Result<Option<ConnectionProfile>, ExitCode> {
@@ -185,11 +227,16 @@ pub fn load(name: Option<&str>) -> Result<Option<ConnectionProfile>, ExitCode> {
         return Ok(None);
     };
     valid_name(name)?;
-    history()?
-        .get_profile(name)
-        .map_err(|error| fail(exit::FAILURE, &describe(&error)))?
-        .map(Some)
-        .ok_or_else(|| not_found(name))
+    let profile = history()?.get_profile(name).map_err(history_failure)?;
+    if profile.is_none() && sqlite_source(name)?.is_some() {
+        return Err(fail(
+            exit::INVALID_INPUT,
+            &format!(
+                "o perfil {name} é de um arquivo SQLite e não define um servidor; no restore, use só --to com o arquivo de destino"
+            ),
+        ));
+    }
+    profile.map(Some).ok_or_else(|| not_found(name))
 }
 
 #[derive(Debug, Args)]
@@ -198,6 +245,13 @@ pub struct AddArgs {
     name: String,
     #[arg(short, long, value_enum)]
     engine: Option<EngineArg>,
+    #[arg(
+        long,
+        value_name = "ARQUIVO",
+        conflicts_with_all = ["host", "port", "database", "user", "tls", "auth_database", "password_file", "save_password"],
+        help = "Arquivo do banco SQLite; o caminho é salvo como absoluto"
+    )]
+    source: Option<PathBuf>,
     #[command(flatten)]
     connection: ConnectionOptions,
     #[arg(long, help = "Salva sem testar a conexão; mantém a validação local")]
@@ -225,15 +279,18 @@ pub async fn add(args: AddArgs) -> ExitCode {
         Ok(history) => history,
         Err(code) => return code,
     };
-    match history.get_profile(&args.name) {
-        Ok(Some(_)) => {
+    match exists(&args.name) {
+        Ok(true) => {
             return fail(
                 exit::INVALID_INPUT,
                 &format!("o perfil {} já existe", args.name),
             );
         }
-        Ok(None) => {}
-        Err(error) => return fail(exit::FAILURE, &describe(&error)),
+        Ok(false) => {}
+        Err(code) => return code,
+    }
+    if args.source.is_some() || args.engine == Some(EngineArg::Sqlite) {
+        return add_sqlite(&history, args).unwrap_or_else(|code| code);
     }
     let (engine, mut connection) = match args.connection.resolve(args.engine, None) {
         Ok(value) => value,
@@ -319,6 +376,61 @@ pub async fn add(args: AddArgs) -> ExitCode {
     )
 }
 
+fn add_sqlite(history: &History, args: AddArgs) -> Result<ExitCode, ExitCode> {
+    if args
+        .engine
+        .is_some_and(|engine| engine != EngineArg::Sqlite)
+    {
+        return Err(fail(
+            exit::INVALID_INPUT,
+            "--source só vale com --engine sqlite",
+        ));
+    }
+    if !args.connection.is_empty() || args.save_password {
+        return Err(fail(
+            exit::INVALID_INPUT,
+            "uma conexão SQLite usa só --source, sem opções de servidor nem senha",
+        ));
+    }
+    let source = args.source.ok_or_else(|| {
+        fail(
+            exit::INVALID_INPUT,
+            "--source é obrigatório com --engine sqlite",
+        )
+    })?;
+    let path = std::path::absolute(&source)
+        .ok()
+        .filter(|path| path.is_file())
+        .and_then(|path| path.to_str().map(str::to_owned))
+        .ok_or_else(|| {
+            fail(
+                exit::INVALID_INPUT,
+                &format!(
+                    "{} não é um arquivo existente com caminho em UTF-8",
+                    source.display()
+                ),
+            )
+        })?;
+    let profile = SqliteProfile {
+        name: args.name,
+        path,
+    };
+    history.add_sqlite_profile(&profile).map_err(|error| {
+        let code = if matches!(error, HistoryError::ProfileExists(_)) {
+            exit::INVALID_INPUT
+        } else {
+            exit::FAILURE
+        };
+        fail(code, &describe(&error))
+    })?;
+    Ok(success(
+        &ProfileName {
+            name: &profile.name,
+        },
+        &format!("Perfil {} salvo.", profile.name),
+    ))
+}
+
 fn save_password(
     keychain: &dyn CredentialStore,
     engine: DatabaseEngine,
@@ -359,48 +471,84 @@ struct ProfileView<'a> {
 }
 
 #[derive(Serialize)]
+struct SqliteView<'a> {
+    name: &'a str,
+    engine: &'static str,
+    path: &'a str,
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum View<'a> {
+    Server(ProfileView<'a>),
+    Sqlite(SqliteView<'a>),
+}
+
+impl View<'_> {
+    fn name(&self) -> &str {
+        match self {
+            Self::Server(view) => view.name,
+            Self::Sqlite(view) => view.name,
+        }
+    }
+
+    fn line(&self) -> String {
+        match self {
+            Self::Server(p) => format!(
+                "{}\t{}\t{}@{}:{}/{}\t{}",
+                p.name, p.engine, p.username, p.host, p.port, p.database_name, p.tls
+            ),
+            Self::Sqlite(p) => format!("{}\t{}\t{}", p.name, p.engine, p.path),
+        }
+    }
+}
+
+#[derive(Serialize)]
 struct ProfileList<'a> {
-    profiles: Vec<ProfileView<'a>>,
+    profiles: Vec<View<'a>>,
 }
 
 pub fn list() -> ExitCode {
-    let history = match history() {
-        Ok(history) => history,
+    let saved = history().and_then(|history| {
+        Ok((
+            history.list_profiles().map_err(history_failure)?,
+            history.list_sqlite_profiles().map_err(history_failure)?,
+        ))
+    });
+    let (servers, files) = match saved {
+        Ok(saved) => saved,
         Err(code) => return code,
     };
-    let profiles = match history.list_profiles() {
-        Ok(profiles) => profiles,
-        Err(error) => return fail(exit::FAILURE, &describe(&error)),
-    };
-    let text = if profiles.is_empty() {
+    let mut views: Vec<View<'_>> = servers
+        .iter()
+        .map(|p| {
+            View::Server(ProfileView {
+                name: &p.name,
+                engine: &p.engine,
+                host: &p.host,
+                port: p.port,
+                database_name: &p.database_name,
+                username: &p.username,
+                tls: &p.tls,
+                auth_database: p.auth_database.as_deref(),
+                password_file: p.password_file.as_deref(),
+                keyring: p.keyring,
+            })
+        })
+        .chain(files.iter().map(|p| {
+            View::Sqlite(SqliteView {
+                name: &p.name,
+                engine: "sqlite",
+                path: &p.path,
+            })
+        }))
+        .collect();
+    views.sort_by(|left, right| left.name().cmp(right.name()));
+    let text = if views.is_empty() {
         "Nenhum perfil salvo.".to_owned()
     } else {
-        profiles
-            .iter()
-            .map(|p| {
-                format!(
-                    "{}\t{}\t{}@{}:{}/{}\t{}",
-                    p.name, p.engine, p.username, p.host, p.port, p.database_name, p.tls
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("\n")
+        views.iter().map(View::line).collect::<Vec<_>>().join("\n")
     };
-    let views = profiles
-        .iter()
-        .map(|p| ProfileView {
-            name: &p.name,
-            engine: &p.engine,
-            host: &p.host,
-            port: p.port,
-            database_name: &p.database_name,
-            username: &p.username,
-            tls: &p.tls,
-            auth_database: p.auth_database.as_deref(),
-            password_file: p.password_file.as_deref(),
-            keyring: p.keyring,
-        })
-        .collect();
     success(&ProfileList { profiles: views }, &text)
 }
 
@@ -421,10 +569,16 @@ pub fn remove(args: RemoveArgs) -> ExitCode {
         Err(code) => return code,
     };
     let profile = match history.get_profile(&args.name) {
-        Ok(Some(profile)) => profile,
-        Ok(None) => return not_found(&args.name),
-        Err(error) => return fail(exit::FAILURE, &describe(&error)),
+        Ok(profile) => profile,
+        Err(error) => return history_failure(error),
     };
+    if profile.is_none() {
+        match sqlite_source(&args.name) {
+            Ok(Some(_)) => {}
+            Ok(None) => return not_found(&args.name),
+            Err(code) => return code,
+        }
+    }
     if !args.yes {
         if !std::io::stdin().is_terminal() {
             return fail(
@@ -443,6 +597,16 @@ pub fn remove(args: RemoveArgs) -> ExitCode {
             return fail(exit::CONFIRMATION_REQUIRED, "remoção não confirmada");
         }
     }
+    let Some(profile) = profile else {
+        return match history.remove_sqlite_profile(&args.name) {
+            Ok(true) => success(
+                &ProfileName { name: &args.name },
+                &format!("Perfil {} removido.", args.name),
+            ),
+            Ok(false) => not_found(&args.name),
+            Err(error) => history_failure(error),
+        };
+    };
     match history.remove_profile(&args.name) {
         Ok(true) => match forget_password(&Keychain::system(), &profile) {
             Ok(()) => success(

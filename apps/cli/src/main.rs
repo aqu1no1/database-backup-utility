@@ -249,7 +249,7 @@ enum ListCommand {
 enum ConnectionCommand {
     #[command(
         about = "Salva um perfil sem armazenar a senha.",
-        after_help = "Exemplos:\n  dbu connection add dev -d app -u backup\n  dbu connection add dev -e mysql -d app -u backup --no-test"
+        after_help = "Exemplos:\n  dbu connection add dev -d app -u backup\n  dbu connection add dev -e mysql -d app -u backup --no-test\n  dbu connection add local --source ./app.db"
     )]
     Add(profiles::AddArgs),
     #[command(
@@ -496,7 +496,15 @@ async fn run_backup(args: backup::BackupArgs, json: bool, no_input: bool) -> Exi
 }
 
 async fn run_test_connection(args: TestConnectionArgs) -> ExitCode {
-    let profile = match profiles::load(args.profile.as_deref().or(args.name.as_deref())) {
+    let name = args.profile.as_deref().or(args.name.as_deref());
+    match name.map(profiles::sqlite_source) {
+        Some(Ok(Some(_))) => {
+            return unsupported(DatabaseEngine::Sqlite, Operation::ConnectionTest, "");
+        }
+        Some(Err(code)) => return code,
+        Some(Ok(None)) | None => {}
+    }
+    let profile = match profiles::load(name) {
         Ok(profile) => profile,
         Err(code) => return code,
     };

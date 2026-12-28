@@ -92,11 +92,10 @@ dbu remote add demo --bucket backups --region us-east-1 --endpoint http://127.0.
   --access-key demo --secret-file s3.pass
 ```
 
-No desktop, aberto com o mesmo `DBU_DATA_DIR`, crie a conexão SQLite `demo` com o arquivo `app.db`:
-perfis SQLite ainda não são criados pela CLI. Depois, agende para o próximo minuto, espere e execute o
-que venceu:
+Agende para o próximo minuto, espere e execute o que venceu:
 
 ```bash
+dbu connection add demo --source app.db
 dbu schedule add demo demo --at "$(date -d '+1 minute' +%H:%M)" --remote demo
 sleep 65 && dbu schedule run                        # em uso normal, o timer do sistema faz isto
 dbu schedule runs demo

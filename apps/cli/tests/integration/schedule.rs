@@ -33,13 +33,8 @@ fn workspace() -> TempDir {
         .unwrap()
         .execute_batch("CREATE TABLE notes (id INTEGER PRIMARY KEY); INSERT INTO notes VALUES (1);")
         .unwrap();
-    check(&dbu(dir.path(), &["schedule", "list"]), 0);
-    history(dir.path())
-        .execute(
-            "INSERT INTO file_profiles (name, path) VALUES ('local', ?1)",
-            [source.to_str().unwrap()],
-        )
-        .unwrap();
+    let connection = ["connection", "add", "local", "--source", "app.db"];
+    check(&dbu(dir.path(), &connection), 0);
     dir
 }
 

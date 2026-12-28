@@ -30,7 +30,8 @@ conexão, `--runner` e `-e` de outro SGBD são recusados (código 2).
 
 Perfis de conexão (`dbu connection add`, `list` e `remove`) guardam host, porta, banco, usuário, TLS
 e SGBD, sem a senha. `backup` e `test` aceitam o perfil como argumento ou com `--profile`; `restore`,
-só com `--profile` e sempre com `--to`. Flags explícitas têm prioridade. Detalhes em
+só com `--profile` e sempre com `--to`. Um perfil SQLite (`--source`) guarda só o caminho do arquivo e
+vale no `backup` e nos agendamentos. Flags explícitas têm prioridade. Detalhes em
 [`configuracao.md`](configuracao.md#perfis-de-conexão).
 
 ### Modo guiado
