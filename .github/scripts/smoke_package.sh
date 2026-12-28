@@ -9,7 +9,7 @@ export DBU_DATA_DIR="$work/data"
 
 mkdir "$work/package"
 case "$archive" in
-  *.zip) unzip -q "$archive" -d "$work/package" ;;
+  *.zip) 7z x "$(cygpath -w "$archive")" "-o$(cygpath -w "$work/package")" > /dev/null ;;
   *) tar -C "$work/package" -xzf "$archive" ;;
 esac
 cd "$work"
