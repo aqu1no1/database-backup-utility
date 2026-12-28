@@ -1,6 +1,7 @@
 pub mod backups;
 pub mod connections;
 pub mod restores;
+pub mod schedules;
 
 use std::collections::BTreeMap;
 use std::path::Path;

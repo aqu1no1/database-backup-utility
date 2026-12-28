@@ -9,7 +9,6 @@ interface NavItem {
   readonly path: string;
   readonly labelKey: string;
   readonly icon: string;
-  readonly plannedFor?: string;
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
@@ -33,7 +32,6 @@ const NAV_ITEMS: readonly NavItem[] = [
     path: '/schedules',
     labelKey: 'nav.schedules',
     icon: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2',
-    plannedFor: 'v0.5',
   },
   { path: '/history', labelKey: 'nav.history', icon: 'M5 6h14M5 12h14M5 18h9' },
 ];
@@ -50,7 +48,7 @@ const ACTIVE = 'bg-surface font-semibold text-fg-strong';
 
 /**
  * Barra lateral do desktop: marca, navegação principal, idioma, Configurações e conexão ativa no
- * rodapé. O item ativo recebe `aria-current="page"`; Agendamentos mostra o selo da versão em que está planejado.
+ * rodapé. O item ativo recebe `aria-current="page"`.
  */
 @Component({
   selector: 'app-sidebar',
@@ -119,15 +117,6 @@ const ACTIVE = 'bg-surface font-semibold text-fg-strong';
               <path [attr.d]="item.icon" />
             </svg>
             <span class="flex-auto">{{ t(item.labelKey) }}</span>
-            @if (item.plannedFor; as version) {
-              <span class="sr-only">({{ t('nav.planned', { version }) }})</span>
-              <span
-                aria-hidden="true"
-                class="rounded-full border border-border px-[7px] py-0.5 font-mono text-[11px] font-medium text-fg-subtle"
-                [title]="t('nav.planned', { version })"
-                >{{ version }}</span
-              >
-            }
           </a>
         }
       </nav>

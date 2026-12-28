@@ -142,6 +142,8 @@ Não há AppImage: para gerá-lo, o empacotador do Tauri baixa o `linuxdeploy-pl
 | --- | --- | --- |
 | `history_list` | `listHistory()` | Backups e restaurações do histórico local, do mais novo ao mais antigo (até 200) |
 | `connections_list` | `listConnections()` | Perfis salvos pela CLI (`dbu connection add`) |
+| `schedules_list` | `listSchedules()` | Agendamentos com a próxima execução e o último resultado |
+| `schedules_set_enabled` | `setScheduleEnabled(name, enabled)` | Pausa ou reativa um agendamento e devolve a lista atualizada |
 | `settings_get` | `getSettings()` | Executor (`native` ou `docker`) e pasta padrão de backups; sem nada salvo, `native` e `backups/` na pasta de dados |
 | `settings_set` | `saveSettings()` | Grava as duas configurações na tabela `settings` do histórico (migration `0008_settings.sql`); a pasta precisa ser um caminho absoluto |
 | `connections_add` | `addConnection()` | Valida a conexão no Rust, guarda a senha no keychain, testa quando `test` é `true` e só então grava o perfil (servidor em `profiles`, SQLite em `file_profiles`) |

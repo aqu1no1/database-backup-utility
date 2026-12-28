@@ -22,6 +22,8 @@ fn main() -> tauri::Result<()> {
             commands::restore_check,
             commands::restore_start,
             commands::restore_cancel,
+            commands::schedules_list,
+            commands::schedules_set_enabled,
             commands::keys_generate,
             commands::keys_public,
             commands::settings_get,

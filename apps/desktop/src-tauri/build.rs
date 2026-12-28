@@ -12,6 +12,8 @@ const COMMANDS: &[&str] = &[
     "restore_check",
     "restore_start",
     "restore_cancel",
+    "schedules_list",
+    "schedules_set_enabled",
     "keys_generate",
     "keys_public",
     "settings_get",

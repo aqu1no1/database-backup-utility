@@ -6,7 +6,6 @@
     "label": "Navegação principal",
     "activeConnection": "Conexão ativa",
     "language": "Idioma",
-    "planned": "Planejado · {{ version }}",
     "dashboard": "Painel",
     "connections": "Conexões",
     "backups": "Backups",
@@ -73,22 +72,40 @@
     "loadError": "Não foi possível ler o histórico"
   },
   "schedules": {
-    "planned": "Planejado · v0.5",
     "title": "Agendamentos",
-    "new": "Novo agendamento",
-    "available": "Disponível na v0.5",
-    "description": "Prévia de como os agendamentos vão aparecer. Na v0.4 esta tela só mostra o plano; nada é agendado.",
-    "preview": "Prévia de um agendamento",
-    "fullBackup": "backup full",
-    "frequency": "exemplo · destino local",
+    "description": "Os agendamentos rodam pelo agendador do sistema, mesmo com o app fechado. Crie, remova e instale pela CLI; aqui você acompanha e pausa.",
+    "empty": "Nenhum agendamento. Crie o primeiro com o comando abaixo.",
+    "loadError": "Não foi possível carregar os agendamentos.",
+    "saveError": "Não foi possível alterar o agendamento.",
     "enabled": "Habilitado",
-    "closedApp": {
-      "title": "Funciona com o app fechado",
-      "description": "O agendador do sistema chama a CLI: cron ou timers no Linux, Agendador de Tarefas no Windows, launchd no macOS."
+    "enabledLabel": "Habilitar o agendamento {{ name }}",
+    "fullBackup": "backup full",
+    "everyDay": "todos os dias",
+    "at": "{{ days }} às {{ time }} ({{ timezone }})",
+    "next": "Próxima execução: {{ date }}",
+    "paused": "Pausado",
+    "never": "Ainda não executou",
+    "last": "Última execução: {{ date }}",
+    "errorCode": "código {{ code }}",
+    "days": {
+      "mon": "seg",
+      "tue": "ter",
+      "wed": "qua",
+      "thu": "qui",
+      "fri": "sex",
+      "sat": "sáb",
+      "sun": "dom"
     },
-    "v05": {
-      "title": "Chega junto na v0.5",
-      "description": "Fila de jobs, armazenamento S3 e retenção."
+    "status": {
+      "queued": "Na fila",
+      "running": "Executando",
+      "succeeded": "Concluída",
+      "failed": "Falhou",
+      "canceled": "Cancelada"
+    },
+    "create": {
+      "title": "Criar e instalar",
+      "description": "O primeiro comando cria o agendamento; o segundo, uma vez só, instala o timer do sistema."
     }
   },
   "settings": {

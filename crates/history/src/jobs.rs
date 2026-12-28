@@ -6,8 +6,7 @@ use time::OffsetDateTime;
 
 use crate::{ExecutionStatus, History, HistoryError, new_id, now, parse_time};
 
-const COLUMNS: &str =
-    "id, kind, origin, connection, status, queued_at, started_at, finished_at, error_code";
+const COLUMNS: &str = "id, kind, origin, connection, status, queued_at, started_at, finished_at, error_code, schedule";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JobKind {
@@ -21,22 +20,6 @@ impl JobKind {
         match self {
             Self::Backup => "backup",
             Self::Restore => "restore",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum JobOrigin {
-    Desktop,
-    Schedule,
-}
-
-impl JobOrigin {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Desktop => "desktop",
-            Self::Schedule => "schedule",
         }
     }
 }
@@ -87,8 +70,8 @@ impl FromStr for JobStatus {
 #[derive(Debug, Clone, Copy)]
 pub struct NewJob<'a> {
     pub kind: JobKind,
-    pub origin: JobOrigin,
     pub connection: &'a str,
+    pub schedule: Option<&'a str>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,6 +85,7 @@ pub struct JobRecord {
     pub started_at: Option<OffsetDateTime>,
     pub finished_at: Option<OffsetDateTime>,
     pub error_code: Option<String>,
+    pub schedule: Option<String>,
 }
 
 impl History {
@@ -112,13 +96,18 @@ impl History {
 
     pub fn queue_job(&self, id: &str, job: &NewJob<'_>) -> Result<(), HistoryError> {
         self.conn.execute(
-            "INSERT INTO jobs (id, kind, origin, connection, status, queued_at)
-             VALUES (?1, ?2, ?3, ?4, 'queued', ?5)",
+            "INSERT INTO jobs (id, kind, origin, connection, schedule, status, queued_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, 'queued', ?6)",
             params![
                 id,
                 job.kind.as_str(),
-                job.origin.as_str(),
+                if job.schedule.is_some() {
+                    "schedule"
+                } else {
+                    "desktop"
+                },
                 job.connection,
+                job.schedule,
                 now()?
             ],
         )?;
@@ -166,6 +155,20 @@ impl History {
         let rows = statement.query_map([limit], RawJob::from_row)?;
         rows.map(|row| row?.try_into()).collect()
     }
+
+    pub fn scheduled_jobs(
+        &self,
+        schedule: Option<&str>,
+        limit: u32,
+    ) -> Result<Vec<JobRecord>, HistoryError> {
+        let mut statement = self.conn.prepare(&format!(
+            "SELECT {COLUMNS} FROM jobs
+             WHERE schedule IS NOT NULL AND (?1 IS NULL OR schedule = ?1)
+             ORDER BY queued_at DESC, id DESC LIMIT ?2"
+        ))?;
+        let rows = statement.query_map(params![schedule, limit], RawJob::from_row)?;
+        rows.map(|row| row?.try_into()).collect()
+    }
 }
 
 fn ensure_updated(updated: usize, id: &str) -> Result<(), HistoryError> {
@@ -185,6 +188,7 @@ struct RawJob {
     started_at: Option<String>,
     finished_at: Option<String>,
     error_code: Option<String>,
+    schedule: Option<String>,
 }
 
 impl RawJob {
@@ -199,6 +203,7 @@ impl RawJob {
             started_at: row.get(6)?,
             finished_at: row.get(7)?,
             error_code: row.get(8)?,
+            schedule: row.get(9)?,
         })
     }
 }
@@ -217,6 +222,7 @@ impl TryFrom<RawJob> for JobRecord {
             started_at: raw.started_at.as_deref().map(parse_time).transpose()?,
             finished_at: raw.finished_at.as_deref().map(parse_time).transpose()?,
             error_code: raw.error_code,
+            schedule: raw.schedule,
         })
     }
 }
@@ -238,8 +244,8 @@ mod tests {
                 &id,
                 &NewJob {
                     kind: JobKind::Backup,
-                    origin: JobOrigin::Schedule,
                     connection: "prod",
+                    schedule: Some("noite"),
                 },
             )
             .unwrap();
@@ -258,6 +264,14 @@ mod tests {
                 .is_err()
         );
         let job = &history.list_jobs(10).unwrap()[0];
+        assert_eq!(job.origin, "schedule");
+        assert_eq!(history.scheduled_jobs(Some("noite"), 10).unwrap().len(), 1);
+        assert!(
+            history
+                .scheduled_jobs(Some("outro"), 10)
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(job.status, JobStatus::Failed);
         assert_eq!(job.error_code.as_deref(), Some("unreachable"));
         assert!(job.started_at.is_some() && job.finished_at.is_some());

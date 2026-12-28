@@ -13,5 +13,6 @@ mod mongo;
 mod mysql;
 mod profiles;
 mod restore;
+mod schedule;
 mod sqlite;
 mod test_connection;

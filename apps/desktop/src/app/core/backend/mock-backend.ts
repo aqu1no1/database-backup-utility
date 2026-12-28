@@ -28,6 +28,7 @@ import {
   NewConnection,
   RestoreRequest,
   RestoreUpdate,
+  Schedule,
   Settings,
   Verification,
 } from './backend.models';
@@ -38,6 +39,7 @@ import {
   MOCK_HISTORY,
   MOCK_KEY_FILE,
   MOCK_PUBLIC_KEY,
+  MOCK_SCHEDULES,
   MOCK_SETTINGS,
   MOCK_SQLITE_FILE,
   mockConnectionTest,
@@ -51,6 +53,7 @@ export class MockBackend implements Backend {
   latencyMs = LATENCY_MS;
   connections: readonly Connection[] = MOCK_CONNECTIONS;
   history: readonly HistoryItem[] = MOCK_HISTORY;
+  schedules: readonly Schedule[] = MOCK_SCHEDULES;
   artifacts: Record<string, readonly Artifact[]> = { ...MOCK_ARTIFACTS };
   pauseBackups = false;
   queueBackups = false;
@@ -345,6 +348,19 @@ export class MockBackend implements Backend {
 
   listHistory(): Observable<readonly HistoryItem[]> {
     return this.respond('listHistory', () => this.history);
+  }
+
+  listSchedules(): Observable<readonly Schedule[]> {
+    return this.respond('listSchedules', () => this.schedules);
+  }
+
+  setScheduleEnabled(name: string, enabled: boolean): Observable<readonly Schedule[]> {
+    return this.respond('setScheduleEnabled', () => {
+      this.schedules = this.schedules.map((schedule) =>
+        schedule.name === name ? { ...schedule, enabled } : schedule,
+      );
+      return this.schedules;
+    });
   }
 
   getSettings(): Observable<Settings> {

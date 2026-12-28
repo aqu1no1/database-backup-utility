@@ -65,14 +65,6 @@ describe('Shell', () => {
     expect(current(await renderAt('/settings'))).toEqual(['Configurações']);
   });
 
-  it('flags schedules as planned for a later version', async () => {
-    const element = await renderAt('/dashboard');
-    const link = element.querySelector('a[href="/schedules"]') as HTMLElement;
-
-    expect(link.querySelector('.sr-only')?.textContent).toBe('(Planejado · v0.5)');
-    expect(link.querySelector('span[title]')?.getAttribute('aria-hidden')).toBe('true');
-  });
-
   it('shows the first connection as the active one', async () => {
     const element = await renderAt('/dashboard');
 

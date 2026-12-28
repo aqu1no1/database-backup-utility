@@ -6,7 +6,6 @@
     "label": "Main navigation",
     "activeConnection": "Active connection",
     "language": "Language",
-    "planned": "Planned · {{ version }}",
     "dashboard": "Dashboard",
     "connections": "Connections",
     "backups": "Backups",
@@ -73,22 +72,40 @@
     "loadError": "The history could not be read"
   },
   "schedules": {
-    "planned": "Planned · v0.5",
     "title": "Schedules",
-    "new": "New schedule",
-    "available": "Available in v0.5",
-    "description": "Preview of how schedules will look. In v0.4 this screen only shows the plan; nothing is scheduled.",
-    "preview": "Schedule preview",
-    "fullBackup": "full backup",
-    "frequency": "example · local destination",
+    "description": "Schedules run through the system scheduler, even with the app closed. Create, remove and install them from the CLI; follow and pause them here.",
+    "empty": "No schedules. Create the first one with the command below.",
+    "loadError": "Could not load the schedules.",
+    "saveError": "Could not change the schedule.",
     "enabled": "Enabled",
-    "closedApp": {
-      "title": "Works with the app closed",
-      "description": "The system scheduler calls the CLI: cron or timers on Linux, Task Scheduler on Windows, launchd on macOS."
+    "enabledLabel": "Enable schedule {{ name }}",
+    "fullBackup": "full backup",
+    "everyDay": "every day",
+    "at": "{{ days }} at {{ time }} ({{ timezone }})",
+    "next": "Next run: {{ date }}",
+    "paused": "Paused",
+    "never": "Has not run yet",
+    "last": "Last run: {{ date }}",
+    "errorCode": "code {{ code }}",
+    "days": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
     },
-    "v05": {
-      "title": "Also coming in v0.5",
-      "description": "Job queue, S3 storage and retention."
+    "status": {
+      "queued": "Queued",
+      "running": "Running",
+      "succeeded": "Completed",
+      "failed": "Failed",
+      "canceled": "Cancelled"
+    },
+    "create": {
+      "title": "Create and install",
+      "description": "The first command creates the schedule; the second one, only once, installs the system timer."
     }
   },
   "settings": {

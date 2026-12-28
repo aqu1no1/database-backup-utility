@@ -9,6 +9,7 @@ mod mysql;
 mod output;
 mod profiles;
 mod restore;
+mod schedule;
 mod sealing;
 mod sqlite;
 mod verify;
@@ -143,6 +144,11 @@ A mesma matriz está em docs/capacidades.md."
         about = "Gera chaves age e mostra a chave pública, para backups criptografados."
     )]
     Key(keys::KeyCommand),
+    #[command(
+        subcommand,
+        about = "Agenda backups para rodar com o app fechado, pelo agendador do sistema."
+    )]
+    Schedule(schedule::ScheduleCommand),
 }
 
 const BACKUP_HELP: &str = concat!(
@@ -469,6 +475,7 @@ async fn main() -> ExitCode {
         Commands::Connection(ConnectionCommand::Remove(args)) => profiles::remove(args),
         Commands::Engines => engines::run(),
         Commands::Key(command) => keys::run(command),
+        Commands::Schedule(command) => schedule::run(command).await,
     }
 }
 

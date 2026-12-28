@@ -1,10 +1,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use database_backup_history::{History, JobKind, JobOrigin};
+use database_backup_history::{History, JobKind};
 use database_backup_operations::Cancellation;
 use database_backup_operations::desktop::{
     self, BridgeError, HISTORY_LIMIT, HistoryItem, Settings, backups, connections, restores,
+    schedules,
 };
 use database_backup_operations::keychain::Keychain;
 use tauri::State;
@@ -71,6 +72,19 @@ pub async fn settings_set(settings: Settings) -> Result<Settings, BridgeError> {
 }
 
 #[tauri::command]
+pub async fn schedules_list() -> Result<Vec<schedules::Schedule>, BridgeError> {
+    with_history(|history, _| schedules::list(history)).await
+}
+
+#[tauri::command]
+pub async fn schedules_set_enabled(
+    name: String,
+    enabled: bool,
+) -> Result<Vec<schedules::Schedule>, BridgeError> {
+    with_history(move |history, _| schedules::set_enabled(history, &name, enabled)).await
+}
+
+#[tauri::command]
 pub async fn artifacts_list(connection: String) -> Result<Vec<backups::Artifact>, BridgeError> {
     backups::artifacts(history_path()?, connection).await
 }
@@ -84,8 +98,8 @@ pub async fn backup_start(
     let job = backups::enqueue(
         history_path()?,
         JobKind::Backup,
-        JobOrigin::Desktop,
         request.connection.clone(),
+        None,
         Cancellation::new(),
     )
     .await?;
@@ -127,8 +141,8 @@ pub async fn restore_start(
     let job = backups::enqueue(
         history_path()?,
         JobKind::Restore,
-        JobOrigin::Desktop,
         request.connection.clone(),
+        None,
         Cancellation::new(),
     )
     .await?;

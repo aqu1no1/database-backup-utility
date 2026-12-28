@@ -5,9 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use database_backup_adapters::postgres::RunnerChoice;
 use database_backup_core::{CredentialStore, DatabaseEngine, Password, SecretSource};
-use database_backup_history::{
-    BackupSummary, History, JobKind, JobOrigin, NewJob, is_valid_profile_name,
-};
+use database_backup_history::{BackupSummary, History, JobKind, NewJob, is_valid_profile_name};
 use database_backup_storage::{
     Compression, Encoding, Identities, Recipients, StorageError, StoredArtifact,
     check_restore_source, generate_identity, read_metadata,
@@ -153,8 +151,8 @@ struct Prepared {
 pub async fn enqueue(
     history_path: PathBuf,
     kind: JobKind,
-    origin: JobOrigin,
     connection: String,
+    schedule: Option<String>,
     cancellation: Cancellation,
 ) -> Result<Job, BridgeError> {
     if !is_valid_profile_name(&connection) {
@@ -163,16 +161,22 @@ pub async fn enqueue(
     blocking(move || {
         let new = NewJob {
             kind,
-            origin,
             connection: &connection,
+            schedule: schedule.as_deref(),
         };
         Job::enqueue(&history_path, &new, cancellation).map_err(bridge)
     })
     .await
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct Overrides {
+    pub output_dir: Option<PathBuf>,
+    pub runner: Option<RunnerChoice>,
+}
+
 pub async fn start<K>(
-    mut job: Job,
+    job: Job,
     keychain: K,
     request: BackupRequest,
     progress: BackupSink,
@@ -180,7 +184,20 @@ pub async fn start<K>(
 where
     K: CredentialStore + Send + 'static,
 {
-    let result = execute(&mut job, keychain, request, progress).await;
+    start_with(job, keychain, request, Overrides::default(), progress).await
+}
+
+pub async fn start_with<K>(
+    mut job: Job,
+    keychain: K,
+    request: BackupRequest,
+    overrides: Overrides,
+    progress: BackupSink,
+) -> Result<BackupResult, BridgeError>
+where
+    K: CredentialStore + Send + 'static,
+{
+    let result = execute(&mut job, keychain, request, overrides, progress).await;
     finish_job(job, result).await
 }
 
@@ -188,6 +205,7 @@ async fn execute<K>(
     job: &mut Job,
     keychain: K,
     request: BackupRequest,
+    overrides: Overrides,
     progress: BackupSink,
 ) -> Result<BackupResult, BridgeError>
 where
@@ -202,7 +220,13 @@ where
     notify(job.id(), JobState::Queued);
     let history_path = job.history_path().to_owned();
     let name = request.connection.clone();
-    let prepared = blocking(move || prepare(&history_path, &keychain, &name)).await?;
+    let mut prepared = blocking(move || prepare(&history_path, &keychain, &name)).await?;
+    if let Some(output_dir) = overrides.output_dir {
+        prepared.output_dir = output_dir;
+    }
+    if let Some(runner) = overrides.runner {
+        prepared.runner = runner;
+    }
     let engine = match &prepared.source {
         Source::File(_) => DatabaseEngine::Sqlite,
         Source::Server { config, .. } => config.engine(),
@@ -348,7 +372,10 @@ fn prepare(
     })
 }
 
-fn encoding(engine: DatabaseEngine, request: &BackupRequest) -> Result<Encoding, BridgeError> {
+pub(crate) fn encoding(
+    engine: DatabaseEngine,
+    request: &BackupRequest,
+) -> Result<Encoding, BridgeError> {
     let compression =
         (request.compress && engine != DatabaseEngine::Postgres).then_some(Compression::Zstd);
     let mut recipients = Recipients::default();
@@ -716,8 +743,8 @@ mod tests {
             let job = enqueue(
                 dir.path().join(DATABASE_FILE),
                 JobKind::Backup,
-                JobOrigin::Desktop,
                 "prod".to_owned(),
+                None,
                 Cancellation::new(),
             )
             .await
@@ -743,8 +770,8 @@ mod tests {
         let job = enqueue(
             path.clone(),
             JobKind::Backup,
-            JobOrigin::Desktop,
             "prod".to_owned(),
+            None,
             Cancellation::new(),
         )
         .await

@@ -17,14 +17,17 @@ import {
   OperationKind,
   OperationStatus,
   RESTORE_STAGES,
+  RUN_STATUSES,
   RestoreResult,
   RestoreUpdate,
+  Schedule,
   SUPPORT_LEVELS,
   ServerEngine,
   Settings,
   TLS_MODES,
   ToolRunner,
   Verification,
+  WEEKDAYS,
 } from '../backend/backend.models';
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -290,6 +293,27 @@ export function parseChosenFile(value: unknown): string | null {
     return value;
   }
   throw malformed();
+}
+
+export function parseSchedules(value: unknown): readonly Schedule[] {
+  return list(value).map((entry) => {
+    const fields = record(entry);
+    const last = fields['lastRun'] === null ? null : record(fields['lastRun']);
+    return {
+      name: text(fields, 'name'),
+      connection: text(fields, 'connection'),
+      time: text(fields, 'time'),
+      days: list(fields['days']).map((day) => oneOf({ day }, 'day', WEEKDAYS)),
+      timezone: text(fields, 'timezone'),
+      enabled: flag(fields, 'enabled'),
+      nextRunAt: text(fields, 'nextRunAt'),
+      lastRun: last && {
+        status: oneOf(last, 'status', RUN_STATUSES),
+        at: text(last, 'at'),
+        errorCode: optionalText(last, 'errorCode'),
+      },
+    };
+  });
 }
 
 export function parseSettings(value: unknown): Settings {

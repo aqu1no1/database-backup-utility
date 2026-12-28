@@ -1,0 +1,86 @@
+<ng-container *transloco="let t; prefix: 'schedules'">
+  <app-page-header [title]="t('title')" />
+  <p class="m-0 max-w-[960px] text-[15px] leading-normal text-fg-muted">{{ t('description') }}</p>
+
+  @if (saveError(); as error) {
+    <app-error-alert [title]="t('saveError')" [error]="error" />
+  }
+
+  @if (schedules.error()) {
+    <app-error-alert [title]="t('loadError')" [error]="schedules.error()" />
+    <button
+      *transloco="let common; prefix: 'common'"
+      appButton="secondary"
+      type="button"
+      class="self-start"
+      (click)="schedules.reload()"
+    >
+      {{ common('retry') }}
+    </button>
+  } @else if (schedules.hasValue()) {
+    @let items = schedules.value();
+    @if (items.length === 0) {
+      <app-note>{{ t('empty') }}</app-note>
+    } @else {
+      <ul class="m-0 flex max-w-[960px] list-none flex-col gap-3 p-0">
+        @for (schedule of items; track schedule.name) {
+          <li class="card flex flex-wrap items-center gap-6 p-6">
+            <div class="flex min-w-0 flex-[1_1_320px] flex-col gap-1.5">
+              <h2 class="m-0 text-lg font-semibold">
+                {{ schedule.name }} · {{ schedule.connection }} · {{ t('fullBackup') }}
+              </h2>
+              <span class="font-mono text-[13px] text-fg-muted">
+                @if (schedule.days.length === allDays) {
+                  {{ t('at', { days: t('everyDay'), time: schedule.time, timezone: schedule.timezone }) }}
+                } @else {
+                  @for (day of schedule.days; track day) {
+                    {{ t('days.' + day) }}
+                  }
+                  {{ t('at', { days: '', time: schedule.time, timezone: schedule.timezone }) }}
+                }
+              </span>
+              <span class="text-[13px] text-fg-subtle">
+                @if (schedule.enabled) {
+                  {{ t('next', { date: schedule.nextRunAt | dateTime }) }}
+                } @else {
+                  {{ t('paused') }}
+                }
+              </span>
+              @if (schedule.lastRun; as last) {
+                <span class="flex flex-wrap items-center gap-2 text-[13px] text-fg-subtle">
+                  {{ t('last', { date: last.at | dateTime }) }}
+                  <app-status-badge [tone]="tones[last.status]">{{
+                    t('status.' + last.status)
+                  }}</app-status-badge>
+                  @if (last.errorCode; as code) {
+                    <span class="font-mono">{{ t('errorCode', { code }) }}</span>
+                  }
+                </span>
+              } @else {
+                <span class="text-[13px] text-fg-subtle">{{ t('never') }}</span>
+              }
+            </div>
+            <label class="flex items-center gap-3 text-[15px]">
+              <span aria-hidden="true">{{ t('enabled') }}</span>
+              <input
+                type="checkbox"
+                role="switch"
+                [attr.aria-label]="t('enabledLabel', { name: schedule.name })"
+                [checked]="schedule.enabled"
+                [disabled]="saving()"
+                (change)="toggle(schedule, $event)"
+              />
+            </label>
+          </li>
+        }
+      </ul>
+    }
+  }
+
+  <app-note class="max-w-[960px]" [title]="t('create.title')">
+    {{ t('create.description') }}
+    @for (command of commands; track command) {
+      <code class="mt-2 block font-mono text-[13px] text-fg">{{ command }}</code>
+    }
+  </app-note>
+</ng-container>
