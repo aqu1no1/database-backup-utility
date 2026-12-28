@@ -244,7 +244,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(history.list_jobs(10).unwrap()[0].status, JobStatus::Queued);
-        assert_eq!(history.active_job_ids().unwrap(), [id.clone()]);
+        assert_eq!(history.active_job_ids().unwrap(), std::slice::from_ref(&id));
 
         history.start_job(&id).unwrap();
         assert!(history.start_job(&id).is_err());
