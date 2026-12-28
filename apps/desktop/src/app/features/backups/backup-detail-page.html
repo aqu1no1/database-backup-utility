@@ -154,6 +154,54 @@
           >
         }
       </div>
+
+      @if (remote(); as destination) {
+        <section class="card flex max-w-[1080px] flex-col gap-4 p-6">
+          <h2 class="m-0 text-base font-semibold">{{ t('backups.detail.upload.title') }}</h2>
+          <div class="flex flex-wrap items-end gap-3">
+            <app-field class="min-w-60" [label]="t('backups.detail.upload.remote')">
+              <select
+                #choice
+                appControl
+                [value]="destination"
+                [disabled]="uploading()"
+                (change)="chosenRemote.set(choice.value)"
+              >
+                @for (option of remotes.value(); track option.name) {
+                  <option [value]="option.name">{{ option.name }} · {{ option.bucket }}</option>
+                }
+              </select>
+            </app-field>
+            <button
+              appButton="secondary"
+              type="button"
+              [disabled]="uploading()"
+              (click)="upload()"
+            >
+              {{
+                uploading()
+                  ? t('backups.detail.upload.sending')
+                  : t('backups.detail.upload.send')
+              }}
+            </button>
+          </div>
+          @if (!backup.encrypted) {
+            <p class="m-0 text-[13px] text-fg-subtle">{{ t('backups.detail.upload.plain') }}</p>
+          }
+          @if (uploadedTo(); as name) {
+            <app-status-badge class="self-start" role="status" tone="success">{{
+              t('backups.detail.upload.done', { name })
+            }}</app-status-badge>
+          }
+          @if (alreadySent()) {
+            <p role="alert" class="m-0 text-sm text-warning-fg">
+              {{ t('backups.detail.upload.exists') }}
+            </p>
+          } @else if (uploadError(); as error) {
+            <app-error-alert [title]="t('backups.detail.upload.error')" [error]="error" />
+          }
+        </section>
+      }
     }
   } @else {
     <app-note>{{ t('backups.detail.notFound') }}</app-note>

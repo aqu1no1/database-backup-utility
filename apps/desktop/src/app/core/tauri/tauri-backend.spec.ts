@@ -4,6 +4,7 @@ import { AppError, ERROR_CODES } from '../backend/backend.models';
 import {
   BackupUpdate,
   NewConnection,
+  NewSchedule,
   RestoreRequest,
   RestoreUpdate,
 } from '../backend/backend.models';
@@ -16,6 +17,9 @@ import connections from './contract/connections.json';
 import errorCodes from './contract/error-codes.json';
 import history from './contract/history.json';
 import newConnection from './contract/new-connection.json';
+import newRemote from './contract/new-remote.json';
+import newSchedule from './contract/new-schedule.json';
+import remotes from './contract/remotes.json';
 import restoreEvents from './contract/restore-events.json';
 import restoreRequests from './contract/restore-requests.json';
 import restoreResult from './contract/restore-result.json';
@@ -114,6 +118,36 @@ describe('TauriBackend', () => {
       ['connections_remove', { name: 'development' }],
       ['engines_capabilities', undefined],
       ['plugin:dialog|open', { options: { multiple: false, directory: false } }],
+    ]);
+  });
+
+  it('creates schedules and S3 remotes in the shape the Rust commands read', async () => {
+    const responses: Record<string, unknown> = {
+      schedules_add: schedules,
+      schedules_remove: schedules,
+      remotes_list: remotes,
+      remotes_add: remotes,
+      remotes_test: null,
+      remotes_remove: remotes,
+      remotes_upload: null,
+    };
+    const tauri = backend(async (command) => responses[command]);
+
+    expect(await firstValueFrom(tauri.addSchedule(newSchedule as NewSchedule))).toEqual(schedules);
+    expect(await firstValueFrom(tauri.removeSchedule('noite'))).toEqual(schedules);
+    expect(await firstValueFrom(tauri.listRemotes())).toEqual(remotes);
+    expect(await firstValueFrom(tauri.addRemote(newRemote))).toEqual(remotes);
+    await firstValueFrom(tauri.testRemote('nuvem'));
+    expect(await firstValueFrom(tauri.removeRemote('nuvem'))).toEqual(remotes);
+    await firstValueFrom(tauri.uploadBackup('nuvem', 'bkp-1'));
+    expect(calls.map(({ command, args }) => [command, args])).toEqual([
+      ['schedules_add', { schedule: newSchedule }],
+      ['schedules_remove', { name: 'noite' }],
+      ['remotes_list', undefined],
+      ['remotes_add', { remote: newRemote }],
+      ['remotes_test', { name: 'nuvem' }],
+      ['remotes_remove', { name: 'nuvem' }],
+      ['remotes_upload', { name: 'nuvem', backup: 'bkp-1' }],
     ]);
   });
 

@@ -11,6 +11,7 @@
       "fri"
     ],
     "timezone": "America/Sao_Paulo",
+    "remote": null,
     "enabled": true,
     "nextRunAt": "2026-12-01T05:30:00Z",
     "lastRun": {
@@ -27,6 +28,7 @@
       "sun"
     ],
     "timezone": "America/Sao_Paulo",
+    "remote": null,
     "enabled": false,
     "nextRunAt": "2026-12-01T05:30:00Z",
     "lastRun": null

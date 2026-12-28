@@ -26,6 +26,9 @@ import {
   ErrorCode,
   HistoryItem,
   NewConnection,
+  NewRemote,
+  NewSchedule,
+  Remote,
   RestoreRequest,
   RestoreUpdate,
   Schedule,
@@ -39,6 +42,7 @@ import {
   MOCK_HISTORY,
   MOCK_KEY_FILE,
   MOCK_PUBLIC_KEY,
+  MOCK_REMOTES,
   MOCK_SCHEDULES,
   MOCK_SETTINGS,
   MOCK_SQLITE_FILE,
@@ -54,6 +58,8 @@ export class MockBackend implements Backend {
   connections: readonly Connection[] = MOCK_CONNECTIONS;
   history: readonly HistoryItem[] = MOCK_HISTORY;
   schedules: readonly Schedule[] = MOCK_SCHEDULES;
+  remotes: readonly Remote[] = MOCK_REMOTES;
+  readonly uploads: { readonly remote: string; readonly backup: string }[] = [];
   artifacts: Record<string, readonly Artifact[]> = { ...MOCK_ARTIFACTS };
   pauseBackups = false;
   queueBackups = false;
@@ -360,6 +366,78 @@ export class MockBackend implements Backend {
         schedule.name === name ? { ...schedule, enabled } : schedule,
       );
       return this.schedules;
+    });
+  }
+
+  addSchedule(schedule: NewSchedule): Observable<readonly Schedule[]> {
+    return this.respond('addSchedule', () => {
+      if (this.schedules.some(({ name }) => name === schedule.name)) {
+        throw new AppError('invalid_input', { field: 'name', reason: 'exists' });
+      }
+      this.schedules = [
+        ...this.schedules,
+        {
+          name: schedule.name,
+          connection: schedule.connection,
+          time: schedule.time,
+          days: schedule.days,
+          timezone: 'America/Sao_Paulo',
+          remote: schedule.remote,
+          enabled: true,
+          nextRunAt: '2026-10-21T02:30:00-03:00',
+          lastRun: null,
+        },
+      ];
+      return this.schedules;
+    });
+  }
+
+  removeSchedule(name: string): Observable<readonly Schedule[]> {
+    return this.respond('removeSchedule', () => {
+      this.schedules = this.schedules.filter((schedule) => schedule.name !== name);
+      return this.schedules;
+    });
+  }
+
+  listRemotes(): Observable<readonly Remote[]> {
+    return this.respond('listRemotes', () => this.remotes);
+  }
+
+  addRemote(remote: NewRemote): Observable<readonly Remote[]> {
+    return this.respond('addRemote', () => {
+      if (this.remotes.some(({ name }) => name === remote.name)) {
+        throw new AppError('invalid_input', { field: 'name', reason: 'exists' });
+      }
+      const { name, bucket, region, prefix, endpoint } = remote;
+      this.remotes = [...this.remotes, { name, bucket, region, prefix, endpoint }];
+      return this.remotes;
+    });
+  }
+
+  testRemote(name: string): Observable<void> {
+    return this.respond('testRemote', () => {
+      if (!this.remotes.some((remote) => remote.name === name)) {
+        throw new AppError('invalid_input');
+      }
+    });
+  }
+
+  removeRemote(name: string): Observable<readonly Remote[]> {
+    return this.respond('removeRemote', () => {
+      if (this.schedules.some(({ remote }) => remote === name)) {
+        throw new AppError('invalid_input', { field: 'name', reason: 'in_use' });
+      }
+      this.remotes = this.remotes.filter((remote) => remote.name !== name);
+      return this.remotes;
+    });
+  }
+
+  uploadBackup(remote: string, backup: string): Observable<void> {
+    return this.respond('uploadBackup', () => {
+      if (this.uploads.some((sent) => sent.remote === remote && sent.backup === backup)) {
+        throw new AppError('invalid_input', { field: 'backup', reason: 'exists' });
+      }
+      this.uploads.push({ remote, backup });
     });
   }
 

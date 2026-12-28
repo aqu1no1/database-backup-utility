@@ -1,0 +1,155 @@
+<ng-container *transloco="let t; prefix: 'settings.remotes'">
+  <section class="card flex flex-col gap-5 p-6">
+    <div class="flex flex-wrap items-center gap-5">
+      <div class="flex flex-[1_1_280px] flex-col gap-1.5">
+        <h2 class="m-0 text-base font-semibold">{{ t('title') }}</h2>
+        <span class="text-sm text-fg-muted">{{ t('help') }}</span>
+      </div>
+      @if (!adding()) {
+        <button appButton="secondary" type="button" (click)="open()">{{ t('add') }}</button>
+      }
+    </div>
+
+    @if (remotes.error()) {
+      <app-error-alert [title]="t('loadError')" [error]="remotes.error()" />
+    } @else if (remotes.hasValue()) {
+      <ul class="m-0 flex list-none flex-col gap-3 p-0">
+        @for (remote of remotes.value(); track remote.name) {
+          <li class="flex flex-wrap items-center gap-3 rounded-[10px] border border-border p-4">
+            <div class="flex min-w-0 flex-[1_1_240px] flex-col gap-1">
+              <h3 class="m-0 text-[15px] font-semibold">{{ remote.name }}</h3>
+              <span class="font-mono text-[13px] break-all text-fg-muted">
+                {{ remote.bucket }}/{{ remote.prefix }} · {{ remote.region }} ·
+                {{ remote.endpoint ?? 'AWS' }}
+              </span>
+            </div>
+            @if (tested() === remote.name) {
+              <app-status-badge role="status" tone="success">{{ t('testOk') }}</app-status-badge>
+            }
+            <button
+              appButton="secondary"
+              size="sm"
+              type="button"
+              [attr.aria-label]="t('testLabel', { name: remote.name })"
+              [disabled]="busy()"
+              (click)="test(remote.name)"
+            >
+              {{ t('test') }}
+            </button>
+            <button
+              appButton="text"
+              size="sm"
+              type="button"
+              [attr.aria-label]="t('removeLabel', { name: remote.name })"
+              [disabled]="busy()"
+              (click)="askRemove(remote.name)"
+            >
+              {{ t('remove') }}
+            </button>
+          </li>
+        } @empty {
+          <li class="text-sm text-fg-subtle">{{ t('empty') }}</li>
+        }
+      </ul>
+    }
+
+    @if (testError(); as error) {
+      <app-error-alert [title]="t('testError')" [error]="error" />
+    }
+    @if (inUse()) {
+      <p role="alert" class="m-0 text-sm text-warning-fg">{{ t('inUse') }}</p>
+    }
+    @if (removeError(); as error) {
+      <app-error-alert [title]="t('removeError')" [error]="error" />
+    }
+
+    @if (adding()) {
+      <form
+        class="flex flex-col gap-5 border-t border-border pt-5"
+        novalidate
+        [formGroup]="form"
+        (ngSubmit)="submit(true)"
+      >
+        <div class="grid gap-5 sm:grid-cols-2">
+          <app-field
+            [label]="t('name')"
+            [error]="fieldError('name', t)"
+          >
+            <input appControl mono type="text" autocomplete="off" formControlName="name" />
+          </app-field>
+          <app-field
+            [label]="t('bucket')"
+            [help]="t('bucketHelp')"
+            [error]="fieldError('bucket', t)"
+          >
+            <input appControl mono type="text" autocomplete="off" formControlName="bucket" />
+          </app-field>
+          <app-field
+            [label]="t('region')"
+            [help]="t('regionHelp')"
+            [error]="fieldError('region', t)"
+          >
+            <input appControl mono type="text" autocomplete="off" formControlName="region" />
+          </app-field>
+          <app-field
+            [label]="t('prefix')"
+            [help]="t('prefixHelp')"
+            [error]="fieldError('prefix', t)"
+          >
+            <input appControl mono type="text" autocomplete="off" formControlName="prefix" />
+          </app-field>
+          <app-field
+            [label]="t('endpoint')"
+            [help]="t('endpointHelp')"
+            [error]="fieldError('endpoint', t)"
+          >
+            <input appControl mono type="text" autocomplete="off" formControlName="endpoint" />
+          </app-field>
+          <app-field
+            [label]="t('accessKeyId')"
+            [error]="fieldError('accessKeyId', t)"
+          >
+            <input appControl mono type="text" autocomplete="off" formControlName="accessKeyId" />
+          </app-field>
+          <app-field
+            [label]="t('secretAccessKey')"
+            [help]="t('secretAccessKeyHelp')"
+            [error]="fieldError('secretAccessKey', t)"
+          >
+            <input appControl type="password" autocomplete="new-password" formControlName="secretAccessKey" />
+          </app-field>
+        </div>
+        @if (saveError(); as error) {
+          <app-error-alert [title]="t('saveError')" [error]="error" />
+        }
+        @if (busy()) {
+          <p role="status" class="m-0 text-sm text-fg-muted">{{ t('saving') }}</p>
+        }
+        <div class="flex flex-wrap justify-end gap-3">
+          <button appButton="text" type="button" [disabled]="busy()" (click)="cancel()">
+            {{ t('cancel') }}
+          </button>
+          <button appButton="secondary" type="button" [disabled]="busy()" (click)="submit(false)">
+            {{ t('saveWithoutTest') }}
+          </button>
+          <button appButton="primary" type="submit" [disabled]="busy()">
+            {{ t('testAndSave') }}
+          </button>
+        </div>
+      </form>
+    }
+  </section>
+
+  <app-dialog
+    [(open)]="confirmOpen"
+    [title]="t('removeDialog.title', { name: removing() ?? '' })"
+    [description]="t('removeDialog.description')"
+  >
+    <button dialog-actions appButton="secondary" type="button" (click)="confirmOpen.set(false)">
+      {{ t('removeDialog.cancel') }}
+    </button>
+    <button dialog-actions appButton="destructive" type="button" (click)="confirmRemove()">
+      {{ t('removeDialog.confirm') }}
+    </button>
+  </app-dialog>
+</ng-container>

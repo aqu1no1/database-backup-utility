@@ -1,5 +1,7 @@
 <ng-container *transloco="let t; prefix: 'schedules'">
-  <app-page-header [title]="t('title')" />
+  <app-page-header [title]="t('title')">
+    <a appButton="primary" routerLink="/schedules/new">{{ t('new') }}</a>
+  </app-page-header>
   <p class="m-0 max-w-[960px] text-[15px] leading-normal text-fg-muted">{{ t('description') }}</p>
 
   @if (saveError(); as error) {
@@ -46,6 +48,9 @@
                   {{ t('paused') }}
                 }
               </span>
+              <span class="text-[13px] text-fg-subtle">
+                {{ schedule.remote ? t('remote', { name: schedule.remote }) : t('local') }}
+              </span>
               @if (schedule.lastRun; as last) {
                 <span class="flex flex-wrap items-center gap-2 text-[13px] text-fg-subtle">
                   {{ t('last', { date: last.at | dateTime }) }}
@@ -71,16 +76,36 @@
                 (change)="toggle(schedule, $event)"
               />
             </label>
+            <button
+              appButton="text"
+              type="button"
+              [attr.aria-label]="t('removeLabel', { name: schedule.name })"
+              [disabled]="saving()"
+              (click)="askRemove(schedule.name)"
+            >
+              {{ t('remove') }}
+            </button>
           </li>
         }
       </ul>
     }
   }
 
-  <app-note class="max-w-[960px]" [title]="t('create.title')">
-    {{ t('create.description') }}
-    @for (command of commands; track command) {
-      <code class="mt-2 block font-mono text-[13px] text-fg">{{ command }}</code>
-    }
+  <app-note class="max-w-[960px]" [title]="t('install.title')">
+    {{ t('install.description') }}
+    <code class="mt-2 block font-mono text-[13px] text-fg">dbu schedule install</code>
   </app-note>
+
+  <app-dialog
+    [(open)]="confirmOpen"
+    [title]="t('removeDialog.title', { name: removing() ?? '' })"
+    [description]="t('removeDialog.description')"
+  >
+    <button dialog-actions appButton="secondary" type="button" (click)="confirmOpen.set(false)">
+      {{ t('removeDialog.cancel') }}
+    </button>
+    <button dialog-actions appButton="destructive" type="button" (click)="confirmRemove()">
+      {{ t('removeDialog.confirm') }}
+    </button>
+  </app-dialog>
 </ng-container>

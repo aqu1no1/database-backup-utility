@@ -5,6 +5,7 @@ import {
   DATABASE_ENGINES,
   EngineCapabilities,
   HistoryItem,
+  Remote,
   Schedule,
   ServerEngine,
   Settings,
@@ -227,6 +228,7 @@ export const MOCK_SCHEDULES: readonly Schedule[] = [
     time: '02:30',
     days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
     timezone: 'America/Sao_Paulo',
+    remote: null,
     enabled: true,
     nextRunAt: '2026-10-21T02:30:00-03:00',
     lastRun: { status: 'succeeded', at: '2026-10-20T02:30:00-03:00', errorCode: null },
@@ -237,9 +239,20 @@ export const MOCK_SCHEDULES: readonly Schedule[] = [
     time: '03:00',
     days: ['sun'],
     timezone: 'America/Sao_Paulo',
+    remote: null,
     enabled: false,
     nextRunAt: '2026-10-25T03:00:00-03:00',
     lastRun: { status: 'failed', at: '2026-10-18T03:00:00-03:00', errorCode: 'unreachable' },
+  },
+];
+
+export const MOCK_REMOTES: readonly Remote[] = [
+  {
+    name: 'nuvem',
+    bucket: 'meus-backups',
+    region: 'us-east-1',
+    prefix: 'database-backup-utility',
+    endpoint: null,
   },
 ];
 

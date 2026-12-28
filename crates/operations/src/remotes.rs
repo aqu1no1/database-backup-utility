@@ -39,6 +39,21 @@ pub fn check_new(history: &History, remote: &Remote) -> Result<(), OperationErro
     Ok(())
 }
 
+#[must_use]
+pub fn invalid_field(remote: &Remote) -> Option<&'static str> {
+    match config(remote).validate() {
+        Ok(()) => None,
+        Err(RemoteError::InvalidConfig(reason)) => Some(match reason {
+            "bucket" => "bucket",
+            "região" => "region",
+            "chave de acesso" => "accessKeyId",
+            reason if reason.starts_with("prefixo") => "prefix",
+            _ => "endpoint",
+        }),
+        Err(_) => Some("endpoint"),
+    }
+}
+
 pub fn save(
     history: &History,
     keychain: &dyn CredentialStore,

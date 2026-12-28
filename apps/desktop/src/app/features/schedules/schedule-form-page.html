@@ -1,0 +1,105 @@
+<ng-container *transloco="let t; prefix: 'schedules.form'">
+  <a routerLink="/schedules" class="self-start text-sm text-fg-muted no-underline hover:text-fg">
+    <span aria-hidden="true">←</span> {{ t('back') }}
+  </a>
+  <app-page-header [title]="t('title')" />
+
+  @if (connections.error()) {
+    <app-error-alert [title]="t('loadError')" [error]="connections.error()" />
+  } @else if (noConnections()) {
+    <p class="m-0 text-[15px] text-fg-muted">{{ t('noConnections') }}</p>
+    <a appButton="primary" class="self-start" routerLink="/connections/new">{{
+      t('newConnection')
+    }}</a>
+  } @else if (connections.hasValue()) {
+    <form
+      class="card flex max-w-[860px] flex-col gap-6 p-6"
+      novalidate
+      [formGroup]="form"
+      (ngSubmit)="submit()"
+    >
+      <div class="grid gap-5 sm:grid-cols-2">
+        <app-field [label]="t('name')" [help]="t('nameHelp')" [error]="fieldError('name', t)">
+          <input appControl mono type="text" autocomplete="off" formControlName="name" />
+        </app-field>
+        <app-field [label]="t('connection')" [error]="fieldError('connection', t)">
+          <select appControl formControlName="connection">
+            <option value="">{{ t('choose') }}</option>
+            @for (connection of connections.value(); track connection.name) {
+              <option [value]="connection.name">{{ connection.name }}</option>
+            }
+          </select>
+        </app-field>
+        <app-field [label]="t('time')" [help]="t('timeHelp')" [error]="fieldError('time', t)">
+          <input appControl mono type="time" formControlName="time" />
+        </app-field>
+        <app-field [label]="t('remote')" [help]="t('remoteHelp')" [error]="fieldError('remote', t)">
+          <select appControl formControlName="remote">
+            <option value="">{{ t('onlyLocal') }}</option>
+            @if (remotes.hasValue()) {
+              @for (remote of remotes.value(); track remote.name) {
+                <option [value]="remote.name">{{ remote.name }} · {{ remote.bucket }}</option>
+              }
+            }
+          </select>
+        </app-field>
+      </div>
+
+      <fieldset class="m-0 flex flex-col gap-3 border-0 p-0">
+        <legend class="mb-2 p-0 text-sm font-medium">{{ t('days') }}</legend>
+        <div class="flex flex-wrap gap-5">
+          @for (day of weekdays; track day) {
+            <app-check
+              [label]="t('dayNames.' + day)"
+              [checked]="days().includes(day)"
+              (checkedChange)="toggleDay(day, $event)"
+            />
+          }
+        </div>
+        @if (fieldError('days', t); as message) {
+          <span role="alert" class="text-[13px] text-danger-fg">{{ message }}</span>
+        }
+      </fieldset>
+
+      <app-check [label]="t('compress')" [(checked)]="compress" />
+      <div class="flex flex-col gap-2">
+        <app-file-picker
+          [label]="t('recipients')"
+          [path]="recipientsFile()"
+          [emptyLabel]="t('noRecipients')"
+          [chooseLabel]="t('chooseFile')"
+          [changeLabel]="t('changeFile')"
+          (pick)="chooseRecipients()"
+        />
+        @if (fieldError('recipientsFile', t); as message) {
+          <span role="alert" class="text-[13px] text-danger-fg">{{ message }}</span>
+        } @else {
+          <span class="text-[13px] text-fg-subtle">{{ t('recipientsHelp') }}</span>
+        }
+        @if (recipientsFile()) {
+          <button
+            appButton="text"
+            size="sm"
+            type="button"
+            class="self-start"
+            (click)="recipientsFile.set(null)"
+          >
+            {{ t('clearRecipients') }}
+          </button>
+        }
+      </div>
+
+      @if (saveError(); as error) {
+        <app-error-alert [title]="t('saveError')" [error]="error" />
+      }
+      <div class="flex flex-wrap justify-end gap-3">
+        <a appButton="text" routerLink="/schedules">{{ t('cancel') }}</a>
+        <button appButton="primary" type="submit" [disabled]="saving()">
+          {{ saving() ? t('saving') : t('save') }}
+        </button>
+      </div>
+    </form>
+  } @else {
+    <p role="status" class="m-0 text-sm text-fg-muted">{{ t('loading') }}</p>
+  }
+</ng-container>

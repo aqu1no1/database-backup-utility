@@ -29,7 +29,8 @@ dbu schedule uninstall                     # para tudo, mantendo os agendamentos
 journalctl --user -u database-backup-utility
 ```
 
-O desktop mostra a mesma lista em **Agendamentos** e permite pausar. Criar, remover e instalar é só pela CLI.
+O desktop mostra a mesma lista em **Agendamentos** e permite criar, pausar e remover. Instalar o timer é só
+pela CLI.
 
 ## Opções de `schedule add`
 

@@ -20,6 +20,7 @@ import {
   RUN_STATUSES,
   RestoreResult,
   RestoreUpdate,
+  Remote,
   Schedule,
   SUPPORT_LEVELS,
   ServerEngine,
@@ -295,6 +296,19 @@ export function parseChosenFile(value: unknown): string | null {
   throw malformed();
 }
 
+export function parseRemotes(value: unknown): readonly Remote[] {
+  return list(value).map((entry) => {
+    const fields = record(entry);
+    return {
+      name: text(fields, 'name'),
+      bucket: text(fields, 'bucket'),
+      region: text(fields, 'region'),
+      prefix: text(fields, 'prefix'),
+      endpoint: optionalText(fields, 'endpoint'),
+    };
+  });
+}
+
 export function parseSchedules(value: unknown): readonly Schedule[] {
   return list(value).map((entry) => {
     const fields = record(entry);
@@ -305,6 +319,7 @@ export function parseSchedules(value: unknown): readonly Schedule[] {
       time: text(fields, 'time'),
       days: list(fields['days']).map((day) => oneOf({ day }, 'day', WEEKDAYS)),
       timezone: text(fields, 'timezone'),
+      remote: optionalText(fields, 'remote'),
       enabled: flag(fields, 'enabled'),
       nextRunAt: text(fields, 'nextRunAt'),
       lastRun: last && {

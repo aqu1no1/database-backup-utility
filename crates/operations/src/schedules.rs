@@ -317,7 +317,10 @@ fn find_timezone(name: &str) -> Result<TimeZone, OperationError> {
     })
 }
 
-fn unattended_engine(history: &History, name: &str) -> Result<DatabaseEngine, OperationError> {
+pub(crate) fn unattended_engine(
+    history: &History,
+    name: &str,
+) -> Result<DatabaseEngine, OperationError> {
     let internal = |error: HistoryError| OperationError::internal(&error);
     if history
         .get_sqlite_profile(name)

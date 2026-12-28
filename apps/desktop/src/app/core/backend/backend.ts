@@ -9,6 +9,9 @@ import {
   EngineCapabilities,
   HistoryItem,
   NewConnection,
+  NewRemote,
+  NewSchedule,
+  Remote,
   RestoreRequest,
   RestoreUpdate,
   Schedule,
@@ -40,6 +43,13 @@ export interface Backend {
   listHistory(): Observable<readonly HistoryItem[]>;
   listSchedules(): Observable<readonly Schedule[]>;
   setScheduleEnabled(name: string, enabled: boolean): Observable<readonly Schedule[]>;
+  addSchedule(schedule: NewSchedule): Observable<readonly Schedule[]>;
+  removeSchedule(name: string): Observable<readonly Schedule[]>;
+  listRemotes(): Observable<readonly Remote[]>;
+  addRemote(remote: NewRemote): Observable<readonly Remote[]>;
+  testRemote(name: string): Observable<void>;
+  removeRemote(name: string): Observable<readonly Remote[]>;
+  uploadBackup(remote: string, backup: string): Observable<void>;
   getSettings(): Observable<Settings>;
   saveSettings(settings: Settings): Observable<Settings>;
 }
