@@ -7,11 +7,11 @@ use clap::{Args, Subcommand, ValueEnum};
 use database_backup_history::{History, JobRecord, Schedule};
 use database_backup_operations::keychain::Keychain;
 use database_backup_operations::schedules::{self, EVERY_DAY, NewSchedule};
-use database_backup_operations::{OperationError, scheduler};
+use database_backup_operations::{OperationError, notifications, scheduler};
 use serde::Serialize;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 
 use crate::output::{fail, success};
 use crate::{RunnerArg, describe, exit, fail_with, interrupt};
@@ -367,9 +367,17 @@ fn runs(args: &RunsArgs) -> Result<ExitCode, ExitCode> {
 
 async fn run_due() -> Result<ExitCode, ExitCode> {
     let path = History::default_path().map_err(|error| fail(exit::FAILURE, &describe(&error)))?;
-    let runs = schedules::run_due(path, Keychain::system(), interrupt())
+    let runs = schedules::run_due(path.clone(), Keychain::system(), interrupt())
         .await
         .map_err(operation)?;
+    if let Err(error) = notifications::notify_failures(path, Keychain::system(), &runs).await {
+        warn!(
+            operation = "notify.slack",
+            status = "failed",
+            error_code = error.code().as_str(),
+            "aviso de falha não enviado"
+        );
+    }
     let mut failed = 0;
     for run in &runs {
         match run.error_code {

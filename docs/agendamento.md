@@ -63,6 +63,25 @@ timer. O `.deb` já traz o `dbu`; o app só usa o que está na própria pasta, n
 - Uma falha antes do dump (senha, conexão removida) aparece em `schedule runs`; a partir do dump, também
   em `dbu list`.
 
+## Avisar falhas no Slack
+
+Desligado por padrão. Crie um *incoming webhook* no Slack, salve o endereço num arquivo `600` e ative:
+
+```bash
+install -m 600 /dev/null ~/.config/dbu/slack.url   # e cole o endereço no arquivo
+dbu notify slack --webhook-file ~/.config/dbu/slack.url
+dbu notify status                          # e test, para enviar outra mensagem de teste
+dbu notify remove                          # desliga
+```
+
+- `--save-webhook` guarda o endereço no keychain, com a mesma limitação das senhas: sem sessão desbloqueada,
+  o aviso não sai.
+- Avisa quando um backup agendado falha ou perde o horário. Execuções canceladas não geram aviso.
+- A mensagem tem só o nome do agendamento, o da conexão e o código do erro.
+- O envio é tentado uma vez, com limite de 10 segundos. Se falhar, fica um alerta no log e o resultado do
+  backup não muda.
+- Se o computador ou o timer estiver parado, nada é enviado até ele voltar a rodar.
+
 ## Outros agendadores
 
 Não há instalação automática fora do systemd. Use o caminho completo do binário.

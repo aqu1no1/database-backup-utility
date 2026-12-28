@@ -10,6 +10,7 @@ pub mod jobs;
 pub mod keychain;
 pub mod mongo;
 pub mod mysql;
+pub mod notifications;
 pub mod postgres;
 pub mod remotes;
 pub mod scheduler;

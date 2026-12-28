@@ -636,7 +636,7 @@ Para o desktop Angular, após a criação da aplicação, usar os scripts **efet
 - [x] Agendar backups com o desktop fechado, com systemd no Linux; cron, launchd e Windows só documentados (DB-28).
 - [x] Fila de jobs com limite, concorrência por banco e cancelamento (DB-29).
 - [x] Adicionar storage S3 compatível e retenção opt-in (DB-30).
-- [ ] Notificações Slack (fora da v0.5.0, sem card).
+- [x] Notificações Slack de falhas agendadas, opcionais e pela CLI; fora da v0.5.0 (DB-60).
 
 ### v1.0.0 — Estabilidade e distribuição
 

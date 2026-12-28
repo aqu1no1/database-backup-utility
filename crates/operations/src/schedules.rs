@@ -41,6 +41,7 @@ pub struct NewSchedule {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScheduleRun {
     pub schedule: String,
+    pub connection: String,
     pub error_code: Option<&'static str>,
 }
 
@@ -152,10 +153,7 @@ where
                 .map_err(|error| OperationError::internal(&error))??;
             for claim in due {
                 match claim {
-                    Claim::Missed(schedule) => runs.push(ScheduleRun {
-                        schedule,
-                        error_code: Some(MISSED),
-                    }),
+                    Claim::Missed(run) => runs.push(run),
                     Claim::Run(schedule) => {
                         running.spawn(run_one(
                             history_path.clone(),
@@ -181,7 +179,7 @@ where
 
 enum Claim {
     Run(Box<Schedule>),
-    Missed(String),
+    Missed(ScheduleRun),
 }
 
 fn claim_due(history_path: &Path, now: OffsetDateTime) -> Result<Vec<Claim>, OperationError> {
@@ -210,7 +208,11 @@ fn claim_due(history_path: &Path, now: OffsetDateTime) -> Result<Vec<Claim>, Ope
             claims.push(Claim::Run(Box::new(schedule)));
         } else {
             history.record_missed_run(&schedule).map_err(internal)?;
-            claims.push(Claim::Missed(schedule.name));
+            claims.push(Claim::Missed(ScheduleRun {
+                schedule: schedule.name,
+                connection: schedule.connection,
+                error_code: Some(MISSED),
+            }));
         }
     }
     Ok(claims)
@@ -226,9 +228,11 @@ where
     K: CredentialStore + Send + 'static,
 {
     let name = schedule.name.clone();
+    let connection = schedule.connection.clone();
     let result = backup(history_path, keychain, schedule, cancellation).await;
     ScheduleRun {
         schedule: name,
+        connection,
         error_code: result.err().map(|error| error.code()),
     }
 }
@@ -494,7 +498,7 @@ mod tests {
         );
 
         let missed = claim_due(&scenario.path, datetime!(2026-12-02 07:00 UTC)).unwrap();
-        assert!(matches!(missed.as_slice(), [Claim::Missed(name)] if name == "noite"));
+        assert!(matches!(missed.as_slice(), [Claim::Missed(run)] if run.schedule == "noite"));
         let job = history.last_scheduled_job("noite").unwrap().unwrap();
         assert_eq!(job.status, JobStatus::Failed);
         assert_eq!(job.error_code.as_deref(), Some(MISSED));
@@ -557,6 +561,7 @@ mod tests {
         runs.sort_by(|left, right| left.schedule.cmp(&right.schedule));
         let failed = |name: &str| ScheduleRun {
             schedule: name.to_owned(),
+            connection: "local".to_owned(),
             error_code: Some("invalid_input"),
         };
         assert_eq!(runs, [failed("a"), failed("b")]);

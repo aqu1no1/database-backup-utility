@@ -6,6 +6,7 @@ mod keys;
 mod listing;
 mod mongo;
 mod mysql;
+mod notify;
 mod output;
 mod profiles;
 mod remote;
@@ -155,6 +156,8 @@ A mesma matriz está em docs/capacidades.md."
         about = "Envia, baixa e limpa backups em um armazenamento S3 compatível."
     )]
     Remote(remote::RemoteCommand),
+    #[command(subcommand, about = "Avisa no Slack quando um backup agendado falha.")]
+    Notify(notify::NotifyCommand),
 }
 
 const BACKUP_HELP: &str = concat!(
@@ -484,6 +487,7 @@ async fn main() -> ExitCode {
         Commands::Key(command) => keys::run(command),
         Commands::Schedule(command) => schedule::run(command).await,
         Commands::Remote(command) => remote::run(command).await,
+        Commands::Notify(command) => notify::run(command).await,
     }
 }
 

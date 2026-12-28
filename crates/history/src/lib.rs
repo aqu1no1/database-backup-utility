@@ -36,6 +36,7 @@ const MIGRATIONS: &[M<'static>] = &[
     M::up(include_str!("../migrations/0010_jobs.sql")),
     M::up(include_str!("../migrations/0011_schedules.sql")),
     M::up(include_str!("../migrations/0012_remotes.sql")),
+    M::up(include_str!("../migrations/0013_notifications.sql")),
 ];
 
 pub const MAX_PROFILE_NAME_BYTES: usize = 64;
@@ -81,6 +82,12 @@ pub struct ConnectionProfile {
     pub tls: String,
     pub auth_database: Option<String>,
     pub password_file: Option<String>,
+    pub keyring: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlackWebhook {
+    pub credential_file: Option<String>,
     pub keyring: bool,
 }
 
@@ -393,6 +400,36 @@ impl History {
             .prepare("SELECT name FROM profile_validations ORDER BY name")?;
         let rows = statement.query_map([], |row| row.get(0))?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn slack_webhook(&self) -> Result<Option<SlackWebhook>, HistoryError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT credential_file, keyring FROM notifications WHERE channel = 'slack'",
+                [],
+                |row| {
+                    Ok(SlackWebhook {
+                        credential_file: row.get(0)?,
+                        keyring: row.get(1)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    pub fn save_slack_webhook(&self, webhook: &SlackWebhook) -> Result<(), HistoryError> {
+        self.conn.execute(
+            "INSERT INTO notifications (channel, credential_file, keyring) VALUES ('slack', ?1, ?2)
+             ON CONFLICT(channel) DO UPDATE
+             SET credential_file = excluded.credential_file, keyring = excluded.keyring",
+            params![webhook.credential_file, webhook.keyring],
+        )?;
+        Ok(())
+    }
+
+    pub fn remove_slack_webhook(&self) -> Result<bool, HistoryError> {
+        Ok(self.conn.execute("DELETE FROM notifications", [])? != 0)
     }
 
     pub fn settings(&self) -> Result<Vec<(String, String)>, HistoryError> {
