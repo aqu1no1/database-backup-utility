@@ -1069,6 +1069,6 @@ mod tests {
         assert_send(prepare_backup(backup_request));
         assert_send(prepare_restore(restore_request, secrets));
         assert_send(backup.run(cancellation, progress));
-        assert_send(restore.run(cancellation));
+        assert_send(restore.run(None, cancellation));
     }
 }
