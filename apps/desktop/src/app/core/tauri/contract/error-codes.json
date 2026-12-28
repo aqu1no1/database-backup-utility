@@ -16,5 +16,6 @@
   "invalid_input",
   "confirmation_required",
   "keychain_unavailable",
+  "remote_failed",
   "internal"
 ]

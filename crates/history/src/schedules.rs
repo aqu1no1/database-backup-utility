@@ -4,7 +4,7 @@ use time::OffsetDateTime;
 use crate::{History, HistoryError, JobRecord, format_time, new_id, now, parse_time};
 
 const COLUMNS: &str = "name, connection, minute_of_day, weekdays, timezone, window_minutes, runner,
-    output_dir, compress, recipients, recipients_file, enabled, next_run_at, last_run_at";
+    output_dir, compress, recipients, recipients_file, enabled, next_run_at, last_run_at, remote";
 
 pub const MISSED: &str = "missed";
 
@@ -24,6 +24,7 @@ pub struct Schedule {
     pub enabled: bool,
     pub next_run_at: OffsetDateTime,
     pub last_run_at: Option<OffsetDateTime>,
+    pub remote: Option<String>,
 }
 
 impl History {
@@ -31,8 +32,8 @@ impl History {
         let inserted = self.conn.execute(
             "INSERT INTO schedules (name, connection, minute_of_day, weekdays, timezone,
                 window_minutes, runner, output_dir, compress, recipients, recipients_file, enabled,
-                next_run_at, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+                next_run_at, created_at, remote)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
              ON CONFLICT(name) DO NOTHING",
             params![
                 schedule.name,
@@ -48,7 +49,8 @@ impl History {
                 schedule.recipients_file,
                 schedule.enabled,
                 format_time(schedule.next_run_at)?,
-                now()?
+                now()?,
+                schedule.remote
             ],
         )?;
         if inserted == 0 {
@@ -154,6 +156,7 @@ impl RawSchedule {
                 enabled: row.get(11)?,
                 next_run_at: OffsetDateTime::UNIX_EPOCH,
                 last_run_at: None,
+                remote: row.get(14)?,
             },
             next_run_at: row.get(12)?,
             last_run_at: row.get(13)?,
@@ -197,6 +200,7 @@ mod tests {
             enabled: true,
             next_run_at: datetime!(2026-12-01 05:30 UTC),
             last_run_at: None,
+            remote: Some("nuvem".to_owned()),
         }
     }
 

@@ -20,7 +20,7 @@
 | i18n | Transloco, `pt-BR` / `en-US` | Implementado |
 | Frontend testing | Vitest + Angular TestBed | Configurado (`test:ci`) |
 | Storage local | Arquivo `.partial` + SHA-256 (sha2) + rename atômico, manifesto JSON versionado (serde) | Implementado |
-| Cloud storage | S3 compatível, outros provedores | Futuro |
+| Cloud storage | S3 compatível, com `object_store` e TLS via `ring` | Criado |
 | CI / Releases | GitHub Actions (actions fixadas por SHA) | CI em PR/`main`; release manual por `workflow_dispatch` |
 | Licença | MIT OR Apache-2.0 | `LICENSE-MIT`, `LICENSE-APACHE` |
 

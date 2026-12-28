@@ -97,6 +97,12 @@ pub struct AddArgs {
     recipient: Vec<String>,
     #[arg(long, value_name = "ARQUIVO", help = "Arquivo com chaves públicas age")]
     recipients_file: Option<PathBuf>,
+    #[arg(
+        long,
+        value_name = "ARMAZENAMENTO",
+        help = "Envia cada backup a um armazenamento salvo (dbu remote add)"
+    )]
+    remote: Option<String>,
 }
 
 #[derive(Debug, Args)]
@@ -153,6 +159,7 @@ struct ScheduleRow {
     output_dir: Option<String>,
     compress: bool,
     encrypted: bool,
+    remote: Option<String>,
     enabled: bool,
     next_run_at: Option<String>,
     last_run_at: Option<String>,
@@ -231,6 +238,7 @@ fn add(args: AddArgs) -> Result<ExitCode, ExitCode> {
         compress: args.compress,
         recipients: args.recipient,
         recipients_file: args.recipients_file.as_deref().map(absolute).transpose()?,
+        remote: args.remote,
     };
     let history = history()?;
     let schedule =
@@ -453,6 +461,7 @@ fn row(history: &History, schedule: Schedule) -> Result<ScheduleRow, ExitCode> {
         output_dir: schedule.output_dir,
         compress: schedule.compress,
         encrypted: !schedule.recipients.is_empty() || schedule.recipients_file.is_some(),
+        remote: schedule.remote,
         enabled: schedule.enabled,
         next_run_at: schedule.enabled.then(|| timestamp(schedule.next_run_at)),
         last_run_at: schedule.last_run_at.map(timestamp),

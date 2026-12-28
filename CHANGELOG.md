@@ -12,6 +12,7 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 <!-- Ao concluir uma funcionalidade relevante, registre-a aqui usando:
 ### Added
+- Armazenamento S3 compatível, opcional: `dbu remote add|list|remove|test|upload|backups|download`, com envio em partes e SHA-256 conferido na ida e na volta. `dbu schedule add --remote` envia os backups agendados. `dbu remote prune` mostra os backups antigos e só apaga com `--apply`. Novo código de saída 13.
 - Agendamento de backups com o desktop fechado: `dbu schedule add|list|pause|resume|remove|runs`, com horário, dias, fuso e janela de atraso. `dbu schedule install` cria o timer do systemd no Linux; cron, launchd e Agendador de Tarefas estão em `docs/agendamento.md`. O desktop lista os agendamentos e permite pausar.
 - Mensagem da mudança validada.
 

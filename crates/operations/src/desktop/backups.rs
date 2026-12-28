@@ -20,7 +20,8 @@ use crate::jobs::{Job, JobState, file_key, server_key};
 use crate::sealing::open_backup;
 use crate::verification::structure;
 use crate::{
-    Cancellation, ErrorCode, OperationError, Progress, ProgressSink, mongo, mysql, postgres, sqlite,
+    Cancellation, ErrorCode, OperationError, Progress, ProgressSink, mongo, mysql, postgres,
+    remotes, sqlite,
 };
 
 const MAX_PATH_BYTES: usize = 4096;
@@ -173,6 +174,7 @@ pub async fn enqueue(
 pub struct Overrides {
     pub output_dir: Option<PathBuf>,
     pub runner: Option<RunnerChoice>,
+    pub remote: Option<String>,
 }
 
 pub async fn start<K>(
@@ -220,7 +222,17 @@ where
     notify(job.id(), JobState::Queued);
     let history_path = job.history_path().to_owned();
     let name = request.connection.clone();
-    let mut prepared = blocking(move || prepare(&history_path, &keychain, &name)).await?;
+    let remote = overrides.remote;
+    let (mut prepared, remote) = blocking(move || {
+        let prepared = prepare(&history_path, &keychain, &name)?;
+        let remote = remote
+            .map(|name| {
+                remotes::open(&History::open(&history_path)?, &keychain, &name).map_err(bridge)
+            })
+            .transpose()?;
+        Ok((prepared, remote))
+    })
+    .await?;
     if let Some(output_dir) = overrides.output_dir {
         prepared.output_dir = output_dir;
     }
@@ -237,7 +249,14 @@ where
     let cancellation = job.cancellation();
     let sink: Arc<dyn ProgressSink> =
         Arc::new(move |update: Progress| progress(BackupEvent::from(update)));
-    on_blocking_runtime(move || run(prepared, encoding, cancellation, sink)).await
+    let canceled = cancellation.clone();
+    let result = on_blocking_runtime(move || run(prepared, encoding, canceled, sink)).await?;
+    if let Some(remote) = remote {
+        remotes::upload(&remote, Path::new(&result.file), &cancellation)
+            .await
+            .map_err(bridge)?;
+    }
+    Ok(result)
 }
 
 pub(super) async fn finish_job<T>(

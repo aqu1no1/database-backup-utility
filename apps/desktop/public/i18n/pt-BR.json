@@ -599,6 +599,10 @@
       "title": "Keychain indisponível",
       "hint": "Não foi possível acessar o keychain do sistema. Use um arquivo de senha."
     },
+    "remote_failed": {
+      "title": "O envio ao armazenamento falhou",
+      "hint": "O backup local continua salvo. Tente enviar de novo."
+    },
     "internal": {
       "title": "Erro interno",
       "hint": "Não foi possível ler os dados locais. Tente de novo."

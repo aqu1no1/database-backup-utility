@@ -49,6 +49,10 @@ crate = "webpki-roots"
 allow = ["CDLA-Permissive-2.0"]
 
 [[licenses.exceptions]]
+crate = "webpki-root-certs"
+allow = ["CDLA-Permissive-2.0"]
+
+[[licenses.exceptions]]
 crate = "tiny-keccak"
 allow = ["CC0-1.0"]
 

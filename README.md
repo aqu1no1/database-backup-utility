@@ -132,6 +132,7 @@ docker compose --env-file .env -f infra/docker/compose.yml up -d postgres
 | Página | O que tem |
 | --- | --- |
 | [Uso da CLI](docs/uso.md) | Roteiro por SGBD, requisitos, backup, verificação, restore e exit codes |
+| [Armazenamento S3](docs/armazenamento-s3.md) | Enviar, baixar e limpar backups em um bucket S3 compatível |
 | [Agendamento](docs/agendamento.md) | Agendar backups, credenciais sem terminal, systemd, cron, launchd e Windows |
 | [Uso do desktop](docs/uso-desktop.md) | Instalar o `.deb`, fazer e restaurar um backup, keychain e limites |
 | [Desktop](docs/desktop.md) | Estrutura do Angular, Tauri, bridge e design system |

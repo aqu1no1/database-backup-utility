@@ -50,6 +50,8 @@ Perfis (`connection add/list/remove`) guardam a conexão sem a senha, só o cami
 
 Agendamentos (`schedule`) rodam com o desktop fechado. Veja [`agendamento.md`](agendamento.md).
 
+O envio para S3 (`remote`) está em [`armazenamento-s3.md`](armazenamento-s3.md).
+
 `--engine` vale `postgres` (padrão), `mysql`, `mariadb`, `mongodb` ou `sqlite`. Com `sqlite` não há servidor nem senha: `--source`
 (backup) e `--target` (restore) indicam os arquivos, e as opções de conexão do PostgreSQL são recusadas.
 No `restore`, o SGBD vem do manifesto ou do cabeçalho do arquivo, e `--engine` é opcional: um `--engine`
@@ -83,7 +85,7 @@ mostra o comando curto equivalente ([`uso.md`](uso.md#modo-guiado)).
 A senha vem de `--password-file`, `DBU_PG_PASSWORD_FILE` ou `DBU_PG_PASSWORD` (MySQL: `DBU_MYSQL_PASSWORD_FILE` ou `DBU_MYSQL_PASSWORD`; MariaDB: `DBU_MARIADB_PASSWORD_FILE` ou `DBU_MARIADB_PASSWORD`; MongoDB: `DBU_MONGO_PASSWORD_FILE` ou `DBU_MONGO_PASSWORD`), só uma; sem nenhuma, é pedida sem eco. Exit codes: 0 ok, 2 parâmetro inválido,
 3 autenticação, 4 banco inexistente, 5 inacessível/timeout, 6 TLS, 7 ferramentas ausentes,
 8 backup falhou, 9 cancelado, 10 arquivo inválido, 11 restore falhou,
-12 confirmação necessária. `restore run` e `backup verify` recusam (código 10) symlinks e
+12 confirmação necessária, 13 armazenamento S3 falhou. `restore run` e `backup verify` recusam (código 10) symlinks e
 arquivos graváveis por grupo/outros.
 
 ## PostgreSQL de desenvolvimento
