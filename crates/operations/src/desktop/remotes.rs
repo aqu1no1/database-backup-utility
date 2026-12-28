@@ -246,7 +246,7 @@ where
         .await?
     };
     let store = open(history_path.clone(), keychain, name).await?;
-    let described = remotes::describe(&store, &backup).await.map_err(bridge)?;
+    let described = remotes::find(&store, &backup).await.map_err(bridge)?;
     if described.engine != origin.engine {
         return Err(BridgeError::new(ErrorCode::EngineMismatch));
     }
