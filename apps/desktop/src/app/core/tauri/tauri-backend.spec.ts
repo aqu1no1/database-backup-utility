@@ -81,6 +81,8 @@ describe('TauriBackend', () => {
     expect(calls.map(({ command }) => command)).toEqual([
       'history_list',
       'connections_list',
+      'schedules_list',
+      'schedules_set_enabled',
       'settings_get',
       'settings_set',
     ]);
