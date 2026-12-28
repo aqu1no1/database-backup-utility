@@ -41,6 +41,7 @@ O desktop mostra a mesma lista em **Agendamentos** e permite pausar. Criar, remo
 | `--window` | 60 | Atraso máximo em minutos. Se a máquina ficou desligada além disso, a execução é registrada com o erro `missed` e não roda fora de hora |
 | `-o`, `--output-dir` | pasta padrão, com o nome da conexão | Pasta dos backups |
 | `--runner` | `auto` | `auto`, `native` ou `docker` |
+| `--remote` | nenhum | Envia cada backup a um [armazenamento S3](armazenamento-s3.md) salvo |
 | `--compress`, `--recipient`, `--recipients-file` | desligados | Iguais aos do `dbu backup` |
 
 ## Credenciais

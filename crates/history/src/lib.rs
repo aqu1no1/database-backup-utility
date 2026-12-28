@@ -1,4 +1,5 @@
 mod jobs;
+mod remotes;
 mod schedules;
 
 use std::fmt;
@@ -14,6 +15,7 @@ use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
 pub use jobs::{JobKind, JobRecord, JobStatus, NewJob};
+pub use remotes::Remote;
 pub use schedules::{MISSED, Schedule};
 
 pub const DATA_DIR_ENV: &str = "DBU_DATA_DIR";
@@ -33,6 +35,7 @@ const MIGRATIONS: &[M<'static>] = &[
     M::up(include_str!("../migrations/0009_desktop_profiles.sql")),
     M::up(include_str!("../migrations/0010_jobs.sql")),
     M::up(include_str!("../migrations/0011_schedules.sql")),
+    M::up(include_str!("../migrations/0012_remotes.sql")),
 ];
 
 pub const MAX_PROFILE_NAME_BYTES: usize = 64;
@@ -63,6 +66,8 @@ pub enum HistoryError {
     ProfileExists(String),
     #[error("o agendamento {0} já existe")]
     ScheduleExists(String),
+    #[error("o armazenamento {0} já existe")]
+    RemoteExists(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

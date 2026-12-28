@@ -109,6 +109,7 @@ mod tests {
             enabled,
             next_run_at: datetime!(2026-12-01 05:30 UTC),
             last_run_at: None,
+            remote: None,
         }
     }
 

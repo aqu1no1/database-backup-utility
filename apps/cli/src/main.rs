@@ -8,6 +8,7 @@ mod mongo;
 mod mysql;
 mod output;
 mod profiles;
+mod remote;
 mod restore;
 mod schedule;
 mod sealing;
@@ -64,7 +65,7 @@ Os comandos longos continuam válidos (backup run, backup verify, restore run, c
 
 Exit codes: 0 ok, 1 falha geral, 2 parâmetro inválido, 3 autenticação, 4 banco inexistente,
 5 inacessível/timeout, 6 TLS, 7 ferramentas ausentes, 8 backup falhou, 9 cancelado,
-10 arquivo inválido, 11 restore falhou, 12 confirmação necessária.
+10 arquivo inválido, 11 restore falhou, 12 confirmação necessária, 13 armazenamento S3 falhou.
 
 Logs vão para o stderr; ajuste com --log-level ou RUST_LOG."
 )]
@@ -149,6 +150,11 @@ A mesma matriz está em docs/capacidades.md."
         about = "Agenda backups para rodar com o app fechado, pelo agendador do sistema."
     )]
     Schedule(schedule::ScheduleCommand),
+    #[command(
+        subcommand,
+        about = "Envia, baixa e limpa backups em um armazenamento S3 compatível."
+    )]
+    Remote(remote::RemoteCommand),
 }
 
 const BACKUP_HELP: &str = concat!(
@@ -435,6 +441,7 @@ mod exit {
     pub const INVALID_ARCHIVE: u8 = 10;
     pub const RESTORE_FAILED: u8 = 11;
     pub const CONFIRMATION_REQUIRED: u8 = 12;
+    pub const REMOTE_FAILED: u8 = 13;
 }
 
 #[derive(Serialize)]
@@ -476,6 +483,7 @@ async fn main() -> ExitCode {
         Commands::Engines => engines::run(),
         Commands::Key(command) => keys::run(command),
         Commands::Schedule(command) => schedule::run(command).await,
+        Commands::Remote(command) => remote::run(command).await,
     }
 }
 
@@ -639,5 +647,6 @@ fn exit_code(code: ErrorCode) -> u8 {
         | ErrorCode::AgeKeyMismatch => exit::INVALID_ARCHIVE,
         ErrorCode::RestoreFailed => exit::RESTORE_FAILED,
         ErrorCode::ConfirmationRequired => exit::CONFIRMATION_REQUIRED,
+        ErrorCode::RemoteFailed => exit::REMOTE_FAILED,
     }
 }

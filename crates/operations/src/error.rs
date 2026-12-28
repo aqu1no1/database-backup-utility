@@ -25,11 +25,12 @@ pub enum ErrorCode {
     RestoreFailed,
     ConfirmationRequired,
     KeychainUnavailable,
+    RemoteFailed,
     Internal,
 }
 
 impl ErrorCode {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::InvalidInput,
         Self::AuthFailed,
         Self::DatabaseNotFound,
@@ -48,6 +49,7 @@ impl ErrorCode {
         Self::RestoreFailed,
         Self::ConfirmationRequired,
         Self::KeychainUnavailable,
+        Self::RemoteFailed,
         Self::Internal,
     ];
 
@@ -71,6 +73,7 @@ impl ErrorCode {
             Self::RestoreFailed => "restore_failed",
             Self::ConfirmationRequired => "confirmation_required",
             Self::KeychainUnavailable => "keychain_unavailable",
+            Self::RemoteFailed => "remote_failed",
             Self::Internal => "internal",
         }
     }
@@ -194,7 +197,8 @@ mod tests {
             ErrorCode::RestoreFailed => 15,
             ErrorCode::ConfirmationRequired => 16,
             ErrorCode::KeychainUnavailable => 17,
-            ErrorCode::Internal => 18,
+            ErrorCode::RemoteFailed => 18,
+            ErrorCode::Internal => 19,
         }
     }
 

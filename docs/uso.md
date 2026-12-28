@@ -425,3 +425,4 @@ DBU_MONGO_PASSWORD='...' cargo run -p database-backup-cli -- restore run --engin
 | 10 | Arquivo de backup ausente, corrompido, sem checksum conhecido ou incompatível |
 | 11 | O restore falhou (o destino não foi alterado) |
 | 12 | Destino com dados sem `--overwrite`, ou confirmação ausente/divergente |
+| 13 | Falha no armazenamento S3 (`dbu remote`) |

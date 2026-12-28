@@ -1,4 +1,5 @@
 mod encoding;
+mod remote;
 
 use std::fmt::Write as _;
 use std::io;
@@ -18,6 +19,9 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 pub use encoding::{
     ArtifactEncoding, Compression, Encoding, Encryption, Identities, MAX_KEY_FILE_BYTES,
     Recipients, StoredContent, WorkDir, generate_identity,
+};
+pub use remote::{
+    RemoteBackup, RemoteError, RemoteListing, RemoteStore, Retention, S3Config, expired,
 };
 
 const BUFFER_SIZE: usize = 64 * 1024;

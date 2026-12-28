@@ -11,6 +11,7 @@ pub mod keychain;
 pub mod mongo;
 pub mod mysql;
 pub mod postgres;
+pub mod remotes;
 pub mod scheduler;
 pub mod schedules;
 pub mod sealing;

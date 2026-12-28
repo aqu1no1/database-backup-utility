@@ -12,7 +12,7 @@ use tokio::task::JoinSet;
 
 use crate::desktop::BridgeError;
 use crate::desktop::backups::{self, BackupRequest, Overrides};
-use crate::{Cancellation, ErrorCode, OperationError};
+use crate::{Cancellation, ErrorCode, OperationError, remotes};
 
 pub const DEFAULT_WINDOW_MINUTES: u16 = 60;
 pub const MAX_WINDOW_MINUTES: u16 = 1440;
@@ -35,6 +35,7 @@ pub struct NewSchedule {
     pub compress: bool,
     pub recipients: Vec<String>,
     pub recipients_file: Option<String>,
+    pub remote: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,6 +68,9 @@ pub fn create(
     {
         return Err(invalid("a pasta de destino deve ser um caminho absoluto"));
     }
+    if let Some(remote) = &new.remote {
+        remotes::find(history, remote)?;
+    }
     let engine = unattended_engine(history, &new.connection)?;
     let request = BackupRequest {
         connection: new.connection,
@@ -93,6 +97,7 @@ pub fn create(
         recipients_file: request.recipients_file,
         enabled: true,
         last_run_at: None,
+        remote: new.remote,
     };
     history
         .add_schedule(&schedule)
@@ -254,6 +259,7 @@ where
     let overrides = Overrides {
         output_dir: schedule.output_dir.map(PathBuf::from),
         runner: Some(parse_runner(&schedule.runner)),
+        remote: schedule.remote,
     };
     backups::start_with(job, keychain, request, overrides, Arc::new(|_| {})).await?;
     Ok(())
@@ -433,6 +439,7 @@ mod tests {
                 compress: false,
                 recipients: Vec::new(),
                 recipients_file: None,
+                remote: None,
             }
         }
     }

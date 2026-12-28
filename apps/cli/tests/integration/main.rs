@@ -12,6 +12,7 @@ mod mariadb;
 mod mongo;
 mod mysql;
 mod profiles;
+mod remote;
 mod restore;
 mod schedule;
 mod sqlite;

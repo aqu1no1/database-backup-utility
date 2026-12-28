@@ -599,6 +599,10 @@
       "title": "Keychain unavailable",
       "hint": "The system keychain could not be reached. Use a password file."
     },
+    "remote_failed": {
+      "title": "The upload to the storage failed",
+      "hint": "The local backup is still saved. Try uploading again."
+    },
     "internal": {
       "title": "Internal error",
       "hint": "The local data could not be read. Try again."
