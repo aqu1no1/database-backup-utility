@@ -134,8 +134,8 @@ fn sqlite_connections_are_saved_listed_copied_and_removed() {
     );
 
     let copied = run(&["backup", "local", "-o", "out"], 0);
-    assert!(Path::new(copied["file"].as_str().unwrap()).is_file());
-    run(&["backup", "--profile", "local", "-o", "out"], 0);
+    assert!(dir.path().join(copied["file"].as_str().unwrap()).is_file());
+    run(&["backup", "--profile", "local", "-o", "other"], 0);
     run(&["backup", "local", "-e", "postgres"], 2);
     run(&["backup", "local", "-H", "db.example.org"], 2);
     run(&["test", "local"], 2);
