@@ -61,6 +61,15 @@ ensaiar o PR de release antes do merge. Os artefatos ficam 7 dias na página da 
 7. `Publicar`, o único job com permissão de escrita, confere os checksums, cria a **tag anotada na SHA
    validada** e publica o GitHub Release com as notas, o tarball, o `.deb` e o SHA256SUMS.
 
+### Publicar um commit anterior
+
+Se a `main` já recebeu mudanças da versão seguinte, informe em `commit` o SHA completo do último commit
+que faz parte da versão. Continue selecionando a branch `main`. O job `Validar` recusa um commit que não
+esteja na `main` ou sem CI verde, e tudo é compilado, testado e marcado com a tag nesse commit.
+
+Se o GitHub recusar a criação da tag porque os workflows daquele commit são diferentes dos atuais, nada é
+publicado. Nesse caso, pare e decida a recuperação manual antes de tentar de novo.
+
 ## Depois de publicar
 
 1. Baixar o tarball, o `.deb` e o `SHA256SUMS.txt` do Release e rodar `sha256sum -c SHA256SUMS.txt`.
