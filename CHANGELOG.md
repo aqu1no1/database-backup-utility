@@ -18,6 +18,8 @@ Para publicar, mova as entradas para uma nova seção com data real:
 Seção versionada: `[X.Y.Z] - AAAA-MM-DD`
 O workflow manual rejeita releases sem seção publicada e sem mudanças reais. -->
 
+## [0.5.0] - 2026-12-28
+
 ### Added
 - Desktop: cria e remove agendamentos, cadastra e testa armazenamentos S3 em Configurações e envia um backup ao S3 pela tela de detalhe.
 - Armazenamento S3 compatível, opcional: `dbu remote add|list|remove|test|upload|backups|download`, com envio em partes e SHA-256 conferido na ida e na volta. `dbu schedule add --remote` envia os backups agendados. `dbu remote prune` mostra os backups antigos e só apaga com `--apply`. Novo código de saída 13.

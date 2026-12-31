@@ -17,11 +17,11 @@ destino. O app desktop usa as mesmas crates Rust e o mesmo histórico, sem regra
 **Tecnologias:** CLI `Rust / Clap / Tokio` · Bancos `PostgreSQL / MySQL / MariaDB / MongoDB / SQLite` ·
 Histórico `SQLite` · Desktop `Tauri / Angular / Tailwind v4` · Workspace `Cargo`
 
-> **Estado atual (v0.4.0):** backup, verificação e restore de PostgreSQL, MySQL, MariaDB, MongoDB e
+> **Estado atual (v0.5.0):** backup, verificação e restore de PostgreSQL, MySQL, MariaDB, MongoDB e
 > SQLite pelo binário `dbu` ou pelo app desktop (pacote `.deb` para Linux), com perfis de conexão, senha
-> no keychain, compressão zstd e criptografia age opcionais. **Ainda não existem:** sobrescrita no
-> restore MySQL, MariaDB e MongoDB, backup MongoDB do servidor inteiro com `--oplog`, agendamento e
-> nuvem (ver [`docs/RELEASES.md`](docs/RELEASES.md)).
+> no keychain, compressão zstd, criptografia age, agendamento e envio a S3 compatível opcionais.
+> **Ainda não existem:** sobrescrita no restore MySQL, MariaDB e MongoDB, backup MongoDB do servidor
+> inteiro com `--oplog` e notificações (ver [`docs/RELEASES.md`](docs/RELEASES.md)).
 
 ## Arquitetura
 
@@ -47,9 +47,9 @@ flowchart LR
 | `apps/cli` | Comandos, saída texto/JSON, exit codes e fluxo de cada SGBD | [Organização da CLI](docs/arquitetura.md#organização-da-cli) |
 | `crates/core` | `DatabaseEngine`, matriz de capacidades, configurações de conexão e segredos | [Capacidades](docs/capacidades.md) |
 | `crates/database-adapters` | Conexão, `pg_dump`/`mysqldump`/`mariadb-dump`/`mongodump` e restores, Backup API do SQLite | [Arquitetura](docs/arquitetura.md) |
-| `crates/storage` | Arquivo `.partial`, SHA-256, `rename` atômico e manifesto | [Manifesto](docs/manifesto.md) |
+| `crates/storage` | Arquivo `.partial`, SHA-256, `rename` atômico, manifesto e S3 compatível | [Manifesto](docs/manifesto.md) |
 | `crates/history` | Histórico interno de backups e restores com migrations | [Modelo de dados](docs/diagramas/modelo-de-dados.md) |
-| `apps/desktop` | App Tauri + Angular: conexões, backups, restauração, histórico e configurações | [Desktop](docs/desktop.md) |
+| `apps/desktop` | App Tauri + Angular: conexões, backups, restauração, agendamentos, histórico e configurações | [Desktop](docs/desktop.md) |
 
 ## Demonstração
 
@@ -95,7 +95,7 @@ e o tarball também traz `database-backup` como atalho para `dbu`.
 CLI e desktop para Linux x86_64 nos [GitHub Releases](https://github.com/aqu1no1/database-backup-utility/releases):
 
 ```bash
-VERSION=v0.4.0
+VERSION=v0.5.0
 curl -LO "https://github.com/aqu1no1/database-backup-utility/releases/download/$VERSION/database-backup-linux-x86_64-$VERSION.tar.gz"
 curl -LO "https://github.com/aqu1no1/database-backup-utility/releases/download/$VERSION/SHA256SUMS.txt"
 sha256sum --ignore-missing -c SHA256SUMS.txt        # precisa mostrar OK

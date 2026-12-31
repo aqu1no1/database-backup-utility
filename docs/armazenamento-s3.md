@@ -66,6 +66,48 @@ dbu remote prune nuvem --keep-last 7 --older-than 30 --apply      # pede o nome;
   arquivos desconhecidos são ignorados e contados na saída.
 - Os backups locais não são afetados.
 
+## Riscos e recuperação
+
+- **Backup apagado pela retenção:** `prune --apply` não tem desfazer. Se a cópia local ainda existir,
+  envie de novo com `remote upload`. Senão, só o versionamento do bucket, ligado antes, permite recuperar;
+  restaure o arquivo e o `.meta.json`. Com versionamento, as versões antigas continuam ocupando espaço.
+- **Envio interrompido:** rode `remote upload` de novo. Se um objeto ficou sem `.meta.json`, ele não
+  aparece em `remote backups`; confira no painel do serviço antes de apagar.
+- **Bucket indisponível:** o backup local não é afetado. Envie depois.
+
+## Roteiro completo em ambiente descartável
+
+Faz um backup agendado de um SQLite, envia a um servidor S3 local e restaura. Precisa de Docker e do
+comando `sqlite3`.
+
+```bash
+mkdir -p /tmp/dbu-demo/s3/backups && cd /tmp/dbu-demo
+export DBU_DATA_DIR=$PWD/dados                      # não toca no histórico real
+docker run -d --name dbu-s3 -p 127.0.0.1:7070:7070 -v "$PWD/s3:/data" \
+  -e ROOT_ACCESS_KEY=demo -e ROOT_SECRET_KEY=demo-descartavel versity/versitygw:v1.12.0 posix /data
+install -m 600 /dev/null s3.pass && printf 'demo-descartavel' > s3.pass
+sqlite3 app.db "CREATE TABLE notas (texto TEXT); INSERT INTO notas VALUES ('ok');"
+
+dbu remote add demo --bucket backups --region us-east-1 --endpoint http://127.0.0.1:7070 \
+  --access-key demo --secret-file s3.pass
+```
+
+No desktop, aberto com o mesmo `DBU_DATA_DIR`, crie a conexão SQLite `demo` com o arquivo `app.db`:
+perfis SQLite ainda não são criados pela CLI. Depois, agende para o próximo minuto, espere e execute o
+que venceu:
+
+```bash
+dbu schedule add demo demo --at "$(date -d '+1 minute' +%H:%M)" --remote demo
+sleep 65 && dbu schedule run                        # em uso normal, o timer do sistema faz isto
+dbu schedule runs demo
+dbu remote backups demo                             # copie o nome do arquivo
+dbu remote download demo <arquivo> -o volta
+dbu restore volta/<arquivo> --to restaurado.db
+sqlite3 restaurado.db 'SELECT * FROM notas;'        # ok
+```
+
+Para limpar: `docker rm -f dbu-s3` e apague `/tmp/dbu-demo`.
+
 ## Erros
 
 | Código de saída | Motivo |

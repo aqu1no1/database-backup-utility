@@ -5,12 +5,12 @@ restaura e mostra o histórico. Ele usa o mesmo motor Rust e o mesmo histórico 
 
 ## Instalar
 
-Na v0.4.0 há pacote só para Linux x86_64, em `.deb`, compilado e testado no Ubuntu 24.04. Ele deve
+Há pacote só para Linux x86_64, em `.deb`, compilado e testado no Ubuntu 24.04. Ele deve
 funcionar em distribuições baseadas em Debian com glibc 2.39 ou mais nova. Não há pacote para Windows
 nem macOS, porque o app ainda não foi testado neles.
 
 ```bash
-VERSION=v0.4.0
+VERSION=v0.5.0
 BASE="https://github.com/aqu1no1/database-backup-utility/releases/download/$VERSION"
 curl -LO "$BASE/database-backup-desktop-linux-x86_64-$VERSION.deb"
 curl -LO "$BASE/SHA256SUMS.txt"
@@ -61,7 +61,8 @@ detalhe de um backup tem o envio manual.
 
 ## Limites atuais
 
-- Uma operação por vez. Fechar o app interrompe o que estiver em andamento.
+- Até duas operações ao mesmo tempo e uma por banco; as demais esperam na fila. Fechar o app interrompe o
+  que estiver em andamento.
 - Os agendamentos só rodam depois de instalar o timer do sistema pela CLI, com `dbu schedule install` (ver
   [agendamento](agendamento.md)). O app usa o fuso do sistema; outro fuso ou janela, só pela CLI.
 - Listar, baixar e limpar os backups que estão no S3 é pela CLI (ver
