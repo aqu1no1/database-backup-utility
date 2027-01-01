@@ -4,13 +4,13 @@ use std::process::ExitCode;
 
 use clap::ValueEnum;
 use database_backup_core::DatabaseEngine;
-use database_backup_history::ConnectionProfile;
 use dialoguer::console::Term;
 use dialoguer::theme::ColorfulTheme;
 use dialoguer::{Input, Select};
 
 use crate::backup::BackupArgs;
 use crate::output::fail;
+use crate::profiles::SavedProfile;
 use crate::{EngineArg, exit};
 
 const DEFAULT_HOST: &str = "localhost";
@@ -106,7 +106,7 @@ impl Prompter {
         &self,
         args: &mut BackupArgs,
         fields: &[Field],
-        profiles: &[ConnectionProfile],
+        profiles: &[SavedProfile],
     ) -> Result<(), Stop> {
         for field in fields {
             match field {
@@ -123,15 +123,10 @@ impl Prompter {
         Ok(())
     }
 
-    fn target(&self, profiles: &[ConnectionProfile]) -> Result<Choice, Stop> {
+    fn target(&self, profiles: &[SavedProfile]) -> Result<Choice, Stop> {
         let mut items: Vec<String> = profiles
             .iter()
-            .map(|profile| {
-                format!(
-                    "Perfil {} ({} {} em {})",
-                    profile.name, profile.engine, profile.database_name, profile.host
-                )
-            })
+            .map(|profile| format!("Perfil {} ({})", profile.name, profile.description))
             .collect();
         items.push("Nova conexão com um servidor".to_owned());
         items.push("Arquivo SQLite".to_owned());

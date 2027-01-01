@@ -84,6 +84,69 @@ fn profiles_are_persistent_unique_and_removal_requires_confirmation() {
 }
 
 #[test]
+fn sqlite_connections_are_saved_listed_copied_and_removed() {
+    let dir = TempDir::new().unwrap();
+    let source = dir.path().join("app.db");
+    rusqlite::Connection::open(&source)
+        .unwrap()
+        .execute_batch("CREATE TABLE notes (id INTEGER PRIMARY KEY); INSERT INTO notes VALUES (1);")
+        .unwrap();
+    let run = |args: &[&str], code: i32| {
+        let output = cli(&dir)
+            .current_dir(dir.path())
+            .args(args)
+            .arg("--json")
+            .output()
+            .unwrap();
+        check(&output, code)
+    };
+
+    for refused in [
+        &["connection", "add", "local", "--source", "missing.db"][..],
+        &["connection", "add", "local", "--source", "."],
+        &[
+            "connection",
+            "add",
+            "local",
+            "--source",
+            "app.db",
+            "-e",
+            "mysql",
+        ],
+        &["connection", "add", "local", "-e", "sqlite", "-d", "app"],
+    ] {
+        run(refused, 2);
+    }
+    check(&add_offline(&dir, "postgres"), 0);
+    run(&["connection", "add", "dev", "--source", "app.db"], 2);
+    run(&["connection", "add", "local", "--source", "app.db"], 0);
+    run(&["connection", "add", "local", "--source", "app.db"], 2);
+
+    let listed = run(&["connection", "list"], 0);
+    assert_eq!(listed["profiles"][0]["name"], "dev");
+    assert_eq!(
+        listed["profiles"][1],
+        serde_json::json!({
+            "name": "local",
+            "engine": "sqlite",
+            "path": source.to_str().unwrap(),
+        })
+    );
+
+    let copied = run(&["backup", "local", "-o", "out"], 0);
+    assert!(dir.path().join(copied["file"].as_str().unwrap()).is_file());
+    run(&["backup", "--profile", "local", "-o", "other"], 0);
+    run(&["backup", "local", "-e", "postgres"], 2);
+    run(&["backup", "local", "-H", "db.example.org"], 2);
+    run(&["test", "local"], 2);
+
+    run(&["connection", "remove", "local"], 12);
+    run(&["connection", "remove", "local", "-y"], 0);
+    run(&["connection", "remove", "local", "-y"], 2);
+    assert!(source.is_file());
+}
+
+#[test]
 fn invalid_profiles_and_unknown_names_fail_without_network_access() {
     let dir = TempDir::new().unwrap();
     check(&add_offline(&dir, "sqlite"), 2);

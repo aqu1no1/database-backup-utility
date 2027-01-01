@@ -68,6 +68,5 @@ detalhe de um backup tem o envio manual.
   systemd (ver [agendamento](agendamento.md)). O app usa o fuso do sistema; outro fuso ou janela, só pela CLI.
 - Listar, baixar e limpar os backups que estão no S3 é pela CLI (ver
   [armazenamento S3](armazenamento-s3.md)). Um envio em andamento não pode ser cancelado pelo app.
-- Conexões SQLite criadas no app ainda não aparecem no `dbu connection list`.
 - O restore mostra as etapas, mas não uma porcentagem.
 - Sem atualização automática: instale o `.deb` da versão nova por cima.
