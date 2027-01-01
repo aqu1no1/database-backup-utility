@@ -146,3 +146,106 @@ fn a_connection_without_a_saved_password_cannot_be_scheduled() {
     let error = check(&refused, 2);
     assert!(error["error"].as_str().unwrap().contains("senha"));
 }
+
+fn webhook_server(status: &'static str) -> (String, std::thread::JoinHandle<Vec<String>>) {
+    use std::io::{Read, Write};
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!(
+        "http://{}/services/segredo-do-webhook",
+        listener.local_addr().unwrap()
+    );
+    let server = std::thread::spawn(move || {
+        let mut bodies = Vec::new();
+        for _ in 0..2 {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut buffer = [0; 4096];
+            loop {
+                let read = stream.read(&mut buffer).unwrap();
+                request.extend_from_slice(&buffer[..read]);
+                let text = String::from_utf8_lossy(&request).into_owned();
+                let Some((head, body)) = text.split_once("\r\n\r\n") else {
+                    continue;
+                };
+                let expected: usize = head
+                    .lines()
+                    .find_map(|line| {
+                        let (name, value) = line.split_once(':')?;
+                        name.eq_ignore_ascii_case("content-length")
+                            .then(|| value.trim().parse().unwrap())
+                    })
+                    .unwrap();
+                if body.len() >= expected || read == 0 {
+                    bodies.push(body.to_owned());
+                    break;
+                }
+            }
+            write!(
+                stream,
+                "HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            )
+            .unwrap();
+        }
+        bodies
+    });
+    (address, server)
+}
+
+#[cfg(unix)]
+fn failing_schedule_with_webhook(status: &'static str) -> (TempDir, Output, Vec<String>) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = workspace();
+    let (address, server) = webhook_server(status);
+    let file = dir.path().join("slack.url");
+    std::fs::write(&file, address).unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
+    add(dir.path(), "noite");
+    let save = [
+        "notify",
+        "slack",
+        "--webhook-file",
+        "slack.url",
+        "--no-test",
+    ];
+    check(&dbu(dir.path(), &save), 0);
+    dbu(dir.path(), &["notify", "test"]);
+    make_due(dir.path());
+    std::fs::remove_file(dir.path().join("app.db")).unwrap();
+    let output = dbu(dir.path(), &["schedule", "run"]);
+    (dir, output, server.join().unwrap())
+}
+
+#[cfg(unix)]
+#[test]
+fn a_scheduled_failure_is_sent_to_slack_without_paths_or_the_webhook() {
+    let (dir, output, bodies) = failing_schedule_with_webhook("200 OK");
+
+    check(&output, 1);
+    let message: serde_json::Value = serde_json::from_str(&bodies[1]).unwrap();
+    let text = message["text"].as_str().unwrap();
+    assert!(text.contains("noite (conexão local): "), "{text}");
+    assert!(!text.contains("app.db"), "{text}");
+    let status = check(&dbu(dir.path(), &["notify", "status"]), 0);
+    assert_eq!(status["source"], "file");
+    let saved = std::fs::read(dir.path().join("data/history.sqlite3")).unwrap();
+    let secret = b"segredo-do-webhook";
+    assert!(!saved.windows(secret.len()).any(|part| part == secret));
+
+    check(&dbu(dir.path(), &["notify", "remove"]), 0);
+    check(&dbu(dir.path(), &["notify", "test"]), 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_refused_notification_does_not_change_the_result_of_the_schedule() {
+    let (dir, output, _) = failing_schedule_with_webhook("404 Not Found");
+
+    check(&output, 1);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("aviso de falha não enviado"), "{stderr}");
+    assert!(!stderr.contains("segredo-do-webhook"), "{stderr}");
+    let runs = check(&dbu(dir.path(), &["schedule", "runs"]), 0);
+    assert_eq!(runs["runs"][0]["status"], "failed");
+}
