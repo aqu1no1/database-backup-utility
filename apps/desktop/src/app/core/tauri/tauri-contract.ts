@@ -25,7 +25,9 @@ import {
   SUPPORT_LEVELS,
   ServerEngine,
   Settings,
+  TIMER_STATES,
   TLS_MODES,
+  TimerState,
   ToolRunner,
   Verification,
   WEEKDAYS,
@@ -281,6 +283,10 @@ export function parseText(value: unknown): string {
 
 export function parseTexts(value: unknown): readonly string[] {
   return list(value).map(parseText);
+}
+
+export function parseTimerState(value: unknown): TimerState {
+  return oneOf({ state: value }, 'state', TIMER_STATES);
 }
 
 export function parseNothing(value: unknown): void {

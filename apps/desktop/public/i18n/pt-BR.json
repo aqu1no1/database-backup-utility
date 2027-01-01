@@ -114,9 +114,20 @@
       "cancel": "Cancelar",
       "confirm": "Remover"
     },
-    "install": {
-      "title": "Instalar o timer do sistema",
-      "description": "Os agendamentos só rodam depois de instalar o timer. No Linux com systemd, execute uma vez no terminal, com a CLI instalada:"
+    "timer": {
+      "title": "Timer do sistema",
+      "active": "Ativo",
+      "inactive": "Inativo",
+      "enable": "Ativar",
+      "disable": "Desativar",
+      "saveError": "Não foi possível alterar o timer",
+      "loadError": "Não foi possível verificar o timer",
+      "states": {
+        "installed": "O sistema verifica os agendamentos a cada minuto, mesmo com o app fechado. Para rodar também sem sessão aberta, execute loginctl enable-linger uma vez no terminal.",
+        "available": "Os agendamentos só rodam com o timer ativo. Ele funciona com o app fechado.",
+        "missing_cli": "O comando dbu não foi encontrado junto do app. Instale o pacote .deb ou, com a CLI instalada, execute dbu schedule install no terminal.",
+        "unsupported": "A ativação pelo app exige Linux com systemd. Em outros sistemas, configure o agendador para executar dbu schedule run a cada minuto."
+      }
     },
     "form": {
       "title": "Novo agendamento",

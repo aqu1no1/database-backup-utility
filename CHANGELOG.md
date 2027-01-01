@@ -18,6 +18,9 @@ Para publicar, mova as entradas para uma nova seção com data real:
 Seção versionada: `[X.Y.Z] - AAAA-MM-DD`
 O workflow manual rejeita releases sem seção publicada e sem mudanças reais. -->
 
+### Added
+- Desktop: o `.deb` passa a incluir a CLI `dbu`, e a tela Agendamentos mostra, ativa e desativa o timer do systemd, sem precisar do terminal.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added

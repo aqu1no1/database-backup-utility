@@ -22,7 +22,7 @@ const TONES: Record<RunStatus, StatusTone> = {
 
 /**
  * Agendamentos (A1): próxima execução, último resultado, chave para pausar e remoção com
- * confirmação. Leva à criação; só a instalação do timer do sistema é feita pela CLI.
+ * confirmação. Leva à criação e ativa ou desativa o timer do sistema que executa os agendamentos.
  */
 @Component({
   selector: 'app-schedules-page',
@@ -46,11 +46,29 @@ export class SchedulesPage {
   protected readonly tones = TONES;
   protected readonly allDays = WEEKDAYS.length;
   protected readonly schedules = rxResource({ stream: () => this.backend.listSchedules() });
+  protected readonly timer = rxResource({ stream: () => this.backend.getTimer() });
+  protected readonly savingTimer = signal(false);
+  protected readonly timerError = signal<unknown>(null);
   protected readonly saving = signal(false);
   protected readonly saveError = signal<unknown>(null);
 
   protected readonly removing = signal<string | null>(null);
   protected readonly confirmOpen = signal(false);
+
+  protected setTimer(enabled: boolean): void {
+    this.savingTimer.set(true);
+    this.timerError.set(null);
+    this.backend.setTimer(enabled).subscribe({
+      next: (state) => {
+        this.timer.set(state);
+        this.savingTimer.set(false);
+      },
+      error: (error: unknown) => {
+        this.timerError.set(error);
+        this.savingTimer.set(false);
+      },
+    });
+  }
 
   protected askRemove(name: string): void {
     this.saveError.set(null);

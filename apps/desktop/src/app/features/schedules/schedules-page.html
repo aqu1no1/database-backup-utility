@@ -4,6 +4,46 @@
   </app-page-header>
   <p class="m-0 max-w-[960px] text-[15px] leading-normal text-fg-muted">{{ t('description') }}</p>
 
+  @if (timerError(); as error) {
+    <app-error-alert [title]="t('timer.saveError')" [error]="error" />
+  }
+  @if (timer.error()) {
+    <app-error-alert [title]="t('timer.loadError')" [error]="timer.error()" />
+  } @else if (timer.hasValue()) {
+    @let state = timer.value();
+    <section
+      class="card flex max-w-[960px] flex-wrap items-center gap-6 p-6"
+      aria-labelledby="timer-title"
+    >
+      <div class="flex min-w-0 flex-[1_1_320px] flex-col items-start gap-2">
+        <h2 id="timer-title" class="m-0 text-lg font-semibold">{{ t('timer.title') }}</h2>
+        <app-status-badge [tone]="state === 'installed' ? 'success' : 'warning'">{{
+          t(state === 'installed' ? 'timer.active' : 'timer.inactive')
+        }}</app-status-badge>
+        <p class="m-0 text-sm leading-normal text-fg-muted">{{ t('timer.states.' + state) }}</p>
+      </div>
+      @if (state === 'installed') {
+        <button
+          appButton="secondary"
+          type="button"
+          [disabled]="savingTimer()"
+          (click)="setTimer(false)"
+        >
+          {{ t('timer.disable') }}
+        </button>
+      } @else if (state === 'available') {
+        <button
+          appButton="primary"
+          type="button"
+          [disabled]="savingTimer()"
+          (click)="setTimer(true)"
+        >
+          {{ t('timer.enable') }}
+        </button>
+      }
+    </section>
+  }
+
   @if (saveError(); as error) {
     <app-error-alert [title]="t('saveError')" [error]="error" />
   }
@@ -90,11 +130,6 @@
       </ul>
     }
   }
-
-  <app-note class="max-w-[960px]" [title]="t('install.title')">
-    {{ t('install.description') }}
-    <code class="mt-2 block font-mono text-[13px] text-fg">dbu schedule install</code>
-  </app-note>
 
   <app-dialog
     [(open)]="confirmOpen"

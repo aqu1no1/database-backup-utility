@@ -265,6 +265,9 @@ export interface Schedule {
   readonly lastRun: ScheduleRun | null;
 }
 
+export const TIMER_STATES = ['installed', 'available', 'missing_cli', 'unsupported'] as const;
+export type TimerState = (typeof TIMER_STATES)[number];
+
 export interface NewSchedule {
   readonly name: string;
   readonly connection: string;

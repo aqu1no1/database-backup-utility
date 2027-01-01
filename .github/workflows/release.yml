@@ -197,11 +197,16 @@ jobs:
           mkdir -p target/licenses
           cargo about generate --locked --manifest-path apps/desktop/src-tauri/Cargo.toml \
             --config about.toml about.hbs > target/licenses/THIRD-PARTY-LICENSES.md
+          cargo about generate --locked --manifest-path apps/cli/Cargo.toml \
+            --config about.toml about.hbs > target/licenses/THIRD-PARTY-LICENSES-CLI.md
           cat apps/desktop/dist/desktop/3rdpartylicenses.txt \
             apps/desktop/node_modules/@fontsource/ibm-plex-sans/LICENSE \
             apps/desktop/node_modules/@fontsource/jetbrains-mono/LICENSE \
             > target/licenses/THIRD-PARTY-LICENSES-WEB.txt
           test -s target/licenses/THIRD-PARTY-LICENSES.md
+          test -s target/licenses/THIRD-PARTY-LICENSES-CLI.md
+      - name: Compilar a CLI incluída no pacote
+        run: cargo build --locked --release -p database-backup-cli --bin dbu
       - name: Gerar o .deb
         run: pnpm --dir apps/desktop tauri build --config src-tauri/tauri.release.conf.json -- --locked
       - name: Renomear o pacote

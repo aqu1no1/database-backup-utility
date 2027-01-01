@@ -25,6 +25,7 @@ import restoreRequests from './contract/restore-requests.json';
 import restoreResult from './contract/restore-result.json';
 import schedules from './contract/schedules.json';
 import settings from './contract/settings.json';
+import timerStates from './contract/timer-states.json';
 import verification from './contract/verification.json';
 import {
   EventChannel,
@@ -93,6 +94,18 @@ describe('TauriBackend', () => {
     expect(calls.at(-1)?.args).toEqual({
       settings: { runner: 'docker', backupDirectory: '/srv/backups' },
     });
+  });
+
+  it('reads every timer state and rejects an unknown one', async () => {
+    for (const state of timerStates) {
+      const tauri = backend(async () => state);
+      expect(await firstValueFrom(tauri.setTimer(true))).toBe(state);
+      expect(calls).toEqual([{ command: 'schedules_set_timer', args: { enabled: true } }]);
+      TestBed.resetTestingModule();
+    }
+
+    const tauri = backend(async () => 'other');
+    await expect(firstValueFrom(tauri.getTimer())).rejects.toMatchObject({ code: 'internal' });
   });
 
   it('sends a new connection in the shape the Rust command reads', async () => {

@@ -26,6 +26,8 @@ fn main() -> tauri::Result<()> {
             commands::schedules_set_enabled,
             commands::schedules_add,
             commands::schedules_remove,
+            commands::schedules_timer,
+            commands::schedules_set_timer,
             commands::remotes_list,
             commands::remotes_add,
             commands::remotes_test,

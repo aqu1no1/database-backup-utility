@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Args, Subcommand, ValueEnum};
-use database_backup_history::{DATA_DIR_ENV, History, JobRecord, Schedule};
+use database_backup_history::{History, JobRecord, Schedule};
 use database_backup_operations::keychain::Keychain;
 use database_backup_operations::schedules::{self, EVERY_DAY, NewSchedule};
 use database_backup_operations::{OperationError, scheduler};
@@ -418,12 +418,7 @@ fn install() -> Result<ExitCode, ExitCode> {
             &format!("executável não encontrado: {error}"),
         )
     })?;
-    let data_dir = std::env::var_os(DATA_DIR_ENV)
-        .filter(|value| !value.is_empty())
-        .map(|value| absolute(Path::new(&value)))
-        .transpose()?;
-    let timer =
-        scheduler::install(&executable, data_dir.as_deref().map(Path::new)).map_err(operation)?;
+    let timer = scheduler::install(&executable).map_err(operation)?;
     Ok(success(
         &Installed { installed: true },
         &format!(

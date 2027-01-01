@@ -16,6 +16,8 @@ const COMMANDS: &[&str] = &[
     "schedules_set_enabled",
     "schedules_add",
     "schedules_remove",
+    "schedules_timer",
+    "schedules_set_timer",
     "remotes_list",
     "remotes_add",
     "remotes_test",

@@ -114,9 +114,20 @@
       "cancel": "Cancel",
       "confirm": "Remove"
     },
-    "install": {
-      "title": "Install the system timer",
-      "description": "Schedules only run after the timer is installed. On Linux with systemd, run this once in a terminal, with the CLI installed:"
+    "timer": {
+      "title": "System timer",
+      "active": "Active",
+      "inactive": "Inactive",
+      "enable": "Turn on",
+      "disable": "Turn off",
+      "saveError": "Could not change the timer",
+      "loadError": "Could not check the timer",
+      "states": {
+        "installed": "The system checks the schedules every minute, even with the app closed. To also run without an open session, run loginctl enable-linger once in a terminal.",
+        "available": "Schedules only run while the timer is on. It works with the app closed.",
+        "missing_cli": "The dbu command was not found next to the app. Install the .deb package or, with the CLI installed, run dbu schedule install in a terminal.",
+        "unsupported": "Turning it on from the app requires Linux with systemd. On other systems, set the scheduler to run dbu schedule run every minute."
+      }
     },
     "form": {
       "title": "New schedule",
