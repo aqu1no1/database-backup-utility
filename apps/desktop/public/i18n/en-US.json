@@ -522,11 +522,67 @@
         "remote": "Storage",
         "send": "Send",
         "sending": "Sending…",
+        "cancel": "Cancel upload",
+        "cancelled": "Upload cancelled. Nothing was published to the bucket.",
         "done": "Sent and checked in {{ name }}",
         "plain": "This backup is not encrypted: the S3 service will be able to read it.",
         "exists": "This backup is already in the storage.",
         "error": "The upload failed"
       }
+    }
+  },
+  "remoteBackups": {
+    "title": "Backups in S3",
+    "back": "Backups",
+    "storage": "Storage",
+    "loading": "Reading the bucket…",
+    "loadError": "Could not list the backups",
+    "empty": "No backups in this storage.",
+    "noRemotes": "No S3 storage saved.",
+    "settings": "Add one in Settings",
+    "ignored": "Objects ignored because they have no valid manifest: {{ count }}",
+    "columns": {
+      "name": "File",
+      "database": "Database",
+      "createdAt": "Created at",
+      "size": "Size",
+      "actions": "Actions"
+    },
+    "download": {
+      "action": "Download",
+      "label": "Download {{ name }}",
+      "title": "Download the backup",
+      "description": "The file goes to the backup folder of the chosen connection and its checksum is checked.",
+      "connection": "Connection",
+      "noConnection": "No saved connection uses this database engine. Create one before downloading.",
+      "confirm": "Download",
+      "close": "Close",
+      "running": "Downloading {{ name }}…",
+      "cancel": "Cancel download",
+      "cancelled": "Download cancelled. Nothing was saved.",
+      "done": "Downloaded and checked: {{ name }}",
+      "restore": "Restore…",
+      "exists": "This backup is already in the connection folder.",
+      "error": "The download failed"
+    },
+    "prune": {
+      "title": "Clean up old backups",
+      "help": "Keeps the most recent ones of each database. Only considers backups from this app, in the configured folder.",
+      "keepLast": "Keep per database",
+      "olderThan": "Only older than (days)",
+      "olderThanHelp": "Optional.",
+      "invalid": "Use whole numbers from 1.",
+      "preview": "See what would be deleted",
+      "none": "Nothing to delete with this rule.",
+      "selected": "Would be deleted:",
+      "apply": "Delete from the bucket…",
+      "dialogTitle": "Delete {{ count }} backup(s) from the bucket?",
+      "dialogDescription": "This cannot be undone. Local copies are not deleted.",
+      "cancel": "Cancel",
+      "confirm": "Delete",
+      "done": "Backups deleted from the bucket: {{ count }}",
+      "changed": "The bucket list changed. Check again what would be deleted.",
+      "error": "The cleanup failed; some backups may already be deleted"
     }
   },
   "restores": {

@@ -139,6 +139,13 @@ pub async fn list(store: &RemoteStore) -> Result<RemoteListing, OperationError> 
     store.list().await.map_err(|error| failure(&error))
 }
 
+pub async fn stored_backup(
+    store: &RemoteStore,
+    name: &str,
+) -> Result<RemoteBackup, OperationError> {
+    store.describe(name).await.map_err(|error| failure(&error))
+}
+
 pub async fn upload(
     store: &RemoteStore,
     artifact: &Path,

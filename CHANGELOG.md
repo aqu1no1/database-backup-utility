@@ -22,6 +22,7 @@ O workflow manual rejeita releases sem seção publicada e sem mudanças reais. 
 - Desktop: o `.deb` passa a incluir a CLI `dbu`, e a tela Agendamentos mostra, ativa e desativa o timer do systemd, sem precisar do terminal.
 - CLI: `dbu connection add NOME --source ARQUIVO` salva uma conexão SQLite; `list`, `remove`, `backup` e `schedule add` aceitam essas conexões, criadas na CLI ou no app.
 - CLI: `dbu notify slack` avisa num canal do Slack quando um backup agendado falha ou perde o horário. É opcional, e o webhook fica em arquivo `600` ou no keychain.
+- Desktop: a tela Backups no S3 lista, baixa e limpa os backups do bucket, com prévia e confirmação antes de apagar, e leva à restauração do que foi baixado. Envios e downloads podem ser cancelados.
 
 ## [0.5.0] - 2026-12-28
 

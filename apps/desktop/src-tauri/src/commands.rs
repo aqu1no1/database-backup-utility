@@ -137,8 +137,77 @@ pub async fn remotes_remove(name: String) -> Result<Vec<remotes::Remote>, Bridge
 }
 
 #[tauri::command]
-pub async fn remotes_upload(name: String, backup: String) -> Result<(), BridgeError> {
-    remotes::upload(history_path()?, Keychain::system(), name, backup).await
+pub async fn remotes_upload(
+    name: String,
+    backup: String,
+    transfer: String,
+    running: State<'_, backups::Running>,
+) -> Result<(), BridgeError> {
+    let cancellation = Cancellation::new();
+    let _guard = running.track_transfer(&transfer, cancellation.clone())?;
+    remotes::upload(
+        history_path()?,
+        Keychain::system(),
+        name,
+        backup,
+        cancellation,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn remotes_backups(name: String) -> Result<remotes::RemoteBackups, BridgeError> {
+    remotes::backups(history_path()?, Keychain::system(), name).await
+}
+
+#[tauri::command]
+pub async fn remotes_download(
+    name: String,
+    backup: String,
+    connection: String,
+    transfer: String,
+    running: State<'_, backups::Running>,
+) -> Result<String, BridgeError> {
+    let cancellation = Cancellation::new();
+    let _guard = running.track_transfer(&transfer, cancellation.clone())?;
+    remotes::download(
+        history_path()?,
+        Keychain::system(),
+        name,
+        backup,
+        connection,
+        cancellation,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn remotes_prune_plan(
+    name: String,
+    retention: remotes::RetentionRule,
+) -> Result<Vec<remotes::RemoteBackup>, BridgeError> {
+    remotes::prune_plan(history_path()?, Keychain::system(), name, retention).await
+}
+
+#[tauri::command]
+pub async fn remotes_prune(
+    name: String,
+    retention: remotes::RetentionRule,
+    confirmed: Vec<String>,
+) -> Result<(), BridgeError> {
+    remotes::prune(
+        history_path()?,
+        Keychain::system(),
+        name,
+        retention,
+        confirmed,
+    )
+    .await
+}
+
+#[tauri::command]
+pub fn remotes_cancel(transfer: String, running: State<'_, backups::Running>) -> bool {
+    running.cancel_transfer(&transfer)
 }
 
 #[tauri::command]

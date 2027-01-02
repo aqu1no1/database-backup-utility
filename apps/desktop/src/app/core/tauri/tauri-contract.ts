@@ -21,6 +21,8 @@ import {
   RestoreResult,
   RestoreUpdate,
   Remote,
+  RemoteBackup,
+  RemoteBackups,
   Schedule,
   SUPPORT_LEVELS,
   ServerEngine,
@@ -313,6 +315,28 @@ export function parseRemotes(value: unknown): readonly Remote[] {
       endpoint: optionalText(fields, 'endpoint'),
     };
   });
+}
+
+export function parseRemoteBackupList(value: unknown): readonly RemoteBackup[] {
+  return list(value).map((entry) => {
+    const fields = record(entry);
+    return {
+      name: text(fields, 'name'),
+      engine: oneOf(fields, 'engine', DATABASE_ENGINES),
+      database: text(fields, 'database'),
+      host: optionalText(fields, 'host'),
+      createdAt: text(fields, 'createdAt'),
+      sizeBytes: count(fields, 'sizeBytes'),
+    };
+  });
+}
+
+export function parseRemoteBackups(value: unknown): RemoteBackups {
+  const fields = record(value);
+  return {
+    backups: parseRemoteBackupList(fields['backups']),
+    ignored: count(fields, 'ignored'),
+  };
 }
 
 export function parseSchedules(value: unknown): readonly Schedule[] {

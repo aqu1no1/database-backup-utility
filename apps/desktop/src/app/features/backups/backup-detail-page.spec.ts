@@ -93,6 +93,21 @@ describe('BackupDetailPage', () => {
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('já está');
   });
 
+  it('cancels an upload in progress without sending anything', async () => {
+    const { backend, element, button, press } = await render(
+      'loja',
+      'bkp_01JC7P1F6R',
+      (backend) => (backend.pauseTransfers = true),
+    );
+
+    await press('Enviar');
+    await press('Cancelar envio');
+
+    expect(backend.uploads).toEqual([]);
+    expect(element.textContent).toContain('Envio cancelado');
+    expect(button('Enviar').disabled).toBe(false);
+  });
+
   it('hides the upload when there is no S3 storage', async () => {
     const { element } = await render(
       'loja',

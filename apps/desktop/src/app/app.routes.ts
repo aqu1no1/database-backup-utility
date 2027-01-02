@@ -30,6 +30,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/backups/new-backup-page').then((m) => m.NewBackupPage),
   },
   {
+    path: 'backups/remote',
+    loadComponent: () =>
+      import('./features/backups/remote-backups-page').then((m) => m.RemoteBackupsPage),
+  },
+  {
     path: 'backups/:id',
     loadComponent: () =>
       import('./features/backups/backup-detail-page').then((m) => m.BackupDetailPage),

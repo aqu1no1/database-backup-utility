@@ -5,6 +5,7 @@ import {
   concat,
   concatMap,
   defer,
+  filter,
   finalize,
   from,
   map,
@@ -29,8 +30,11 @@ import {
   NewRemote,
   NewSchedule,
   Remote,
+  RemoteBackup,
+  RemoteBackups,
   RestoreRequest,
   RestoreUpdate,
+  Retention,
   Schedule,
   Settings,
   TimerState,
@@ -43,6 +47,7 @@ import {
   MOCK_HISTORY,
   MOCK_KEY_FILE,
   MOCK_PUBLIC_KEY,
+  MOCK_REMOTE_BACKUPS,
   MOCK_REMOTES,
   MOCK_SCHEDULES,
   MOCK_SETTINGS,
@@ -61,6 +66,9 @@ export class MockBackend implements Backend {
   schedules: readonly Schedule[] = MOCK_SCHEDULES;
   timer: TimerState = 'available';
   remotes: readonly Remote[] = MOCK_REMOTES;
+  remoteBackups: readonly RemoteBackup[] = MOCK_REMOTE_BACKUPS;
+  pauseTransfers = false;
+  readonly downloads: { readonly backup: string; readonly connection: string }[] = [];
   readonly uploads: { readonly remote: string; readonly backup: string }[] = [];
   artifacts: Record<string, readonly Artifact[]> = { ...MOCK_ARTIFACTS };
   pauseBackups = false;
@@ -71,6 +79,7 @@ export class MockBackend implements Backend {
   queueRestores = false;
   readonly restores: RestoreRequest[] = [];
 
+  private readonly transferGate = new Subject<string>();
   private readonly restoreGate = new Subject<'cancel'>();
   private restoreJob: string | null = null;
   private readonly backupGate = new Subject<'resume' | 'cancel'>();
@@ -445,13 +454,73 @@ export class MockBackend implements Backend {
     });
   }
 
-  uploadBackup(remote: string, backup: string): Observable<void> {
-    return this.respond('uploadBackup', () => {
+  uploadBackup(remote: string, backup: string, transfer: string): Observable<void> {
+    return this.transfer('uploadBackup', transfer, () => {
       if (this.uploads.some((sent) => sent.remote === remote && sent.backup === backup)) {
         throw new AppError('invalid_input', { field: 'backup', reason: 'exists' });
       }
       this.uploads.push({ remote, backup });
     });
+  }
+
+  listRemoteBackups(remote: string): Observable<RemoteBackups> {
+    return this.respond('listRemoteBackups', () => {
+      if (!this.remotes.some(({ name }) => name === remote)) {
+        throw new AppError('invalid_input');
+      }
+      return { backups: this.remoteBackups, ignored: 0 };
+    });
+  }
+
+  downloadBackup(
+    remote: string,
+    backup: string,
+    connection: string,
+    transfer: string,
+  ): Observable<string> {
+    return this.transfer('downloadBackup', transfer, () => {
+      if (this.downloads.some((sent) => sent.backup === backup)) {
+        throw new AppError('invalid_input', { field: 'backup', reason: 'exists' });
+      }
+      this.downloads.push({ backup, connection });
+      return `${remote}_${this.downloads.length}`;
+    });
+  }
+
+  cancelTransfer(transfer: string): Observable<boolean> {
+    return this.respond('cancelTransfer', () => {
+      this.transferGate.next(transfer);
+      return true;
+    });
+  }
+
+  planPrune(_remote: string, retention: Retention): Observable<readonly RemoteBackup[]> {
+    return this.respond('planPrune', () => this.remoteBackups.slice(retention.keepLast));
+  }
+
+  pruneRemote(
+    _remote: string,
+    retention: Retention,
+    confirmed: readonly string[],
+  ): Observable<void> {
+    return this.respond('pruneRemote', () => {
+      const selected = this.remoteBackups.slice(retention.keepLast).map(({ name }) => name);
+      if (selected.join() !== confirmed.join()) {
+        throw new AppError('invalid_input', { field: 'backups', reason: 'changed' });
+      }
+      this.remoteBackups = this.remoteBackups.slice(0, retention.keepLast);
+    });
+  }
+
+  private transfer<T>(method: keyof Backend, id: string, produce: () => T): Observable<T> {
+    if (!this.pauseTransfers) {
+      return this.respond(method, produce);
+    }
+    return this.transferGate.pipe(
+      filter((canceled) => canceled === id),
+      take(1),
+      switchMap(() => throwError(() => new AppError('cancelled'))),
+    );
   }
 
   getSettings(): Observable<Settings> {

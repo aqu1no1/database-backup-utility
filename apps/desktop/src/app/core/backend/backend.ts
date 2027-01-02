@@ -12,8 +12,11 @@ import {
   NewRemote,
   NewSchedule,
   Remote,
+  RemoteBackup,
+  RemoteBackups,
   RestoreRequest,
   RestoreUpdate,
+  Retention,
   Schedule,
   Settings,
   TimerState,
@@ -52,7 +55,21 @@ export interface Backend {
   addRemote(remote: NewRemote): Observable<readonly Remote[]>;
   testRemote(name: string): Observable<void>;
   removeRemote(name: string): Observable<readonly Remote[]>;
-  uploadBackup(remote: string, backup: string): Observable<void>;
+  uploadBackup(remote: string, backup: string, transfer: string): Observable<void>;
+  listRemoteBackups(remote: string): Observable<RemoteBackups>;
+  downloadBackup(
+    remote: string,
+    backup: string,
+    connection: string,
+    transfer: string,
+  ): Observable<string>;
+  cancelTransfer(transfer: string): Observable<boolean>;
+  planPrune(remote: string, retention: Retention): Observable<readonly RemoteBackup[]>;
+  pruneRemote(
+    remote: string,
+    retention: Retention,
+    confirmed: readonly string[],
+  ): Observable<void>;
   getSettings(): Observable<Settings>;
   saveSettings(settings: Settings): Observable<Settings>;
 }

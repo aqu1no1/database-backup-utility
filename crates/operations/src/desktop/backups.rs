@@ -25,6 +25,7 @@ use crate::{
 };
 
 const MAX_PATH_BYTES: usize = 4096;
+const MAX_TRANSFER_ID_BYTES: usize = 64;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -100,12 +101,35 @@ pub struct Running(Mutex<HashMap<String, Cancellation>>);
 
 impl Running {
     pub fn track(&self, job: &Job) -> Result<RunningGuard<'_>, BridgeError> {
+        self.insert(job.id().to_owned(), job.cancellation())
+    }
+
+    pub fn track_transfer(
+        &self,
+        id: &str,
+        cancellation: Cancellation,
+    ) -> Result<RunningGuard<'_>, BridgeError> {
+        if id.is_empty() || id.len() > MAX_TRANSFER_ID_BYTES {
+            return Err(BridgeError::invalid("transfer"));
+        }
+        self.insert(transfer_key(id), cancellation)
+    }
+
+    pub fn cancel_transfer(&self, id: &str) -> bool {
+        self.cancel(&transfer_key(id))
+    }
+
+    fn insert(
+        &self,
+        id: String,
+        cancellation: Cancellation,
+    ) -> Result<RunningGuard<'_>, BridgeError> {
         let mut jobs = self.0.lock().map_err(|_| BridgeError::internal())?;
-        jobs.insert(job.id().to_owned(), job.cancellation());
-        Ok(RunningGuard {
-            running: self,
-            id: job.id().to_owned(),
-        })
+        if jobs.contains_key(&id) {
+            return Err(BridgeError::internal());
+        }
+        jobs.insert(id.clone(), cancellation);
+        Ok(RunningGuard { running: self, id })
     }
 
     pub fn cancel(&self, id: &str) -> bool {
@@ -131,6 +155,10 @@ impl Drop for RunningGuard<'_> {
             jobs.remove(&self.id);
         }
     }
+}
+
+fn transfer_key(id: &str) -> String {
+    format!("transfer:{id}")
 }
 
 enum Source {
@@ -751,6 +779,24 @@ mod tests {
             },
         ];
         assert_eq!(json_of(&artifacts), fixture("artifacts.json"));
+    }
+
+    #[test]
+    fn a_transfer_is_canceled_by_its_own_id_and_leaves_when_it_ends() {
+        let running = Running::default();
+        let cancellation = Cancellation::new();
+        assert!(running.track_transfer("", Cancellation::new()).is_err());
+        let guard = running.track_transfer("t-1", cancellation.clone()).unwrap();
+        assert!(running.track_transfer("t-1", Cancellation::new()).is_err());
+
+        assert!(!running.cancel("t-1"));
+        assert!(!running.cancel_transfer("t-2"));
+        assert!(!cancellation.is_canceled());
+        assert!(running.cancel_transfer("t-1"));
+        assert!(cancellation.is_canceled());
+
+        drop(guard);
+        assert!(!running.cancel_transfer("t-1"));
     }
 
     #[tokio::test]
