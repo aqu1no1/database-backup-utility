@@ -296,7 +296,12 @@ export class MockBackend implements Backend {
         : !overwrite && target === origin
           ? new AppError('invalid_input', { field: 'target', reason: 'exists' })
           : null;
-      const separator = connection?.engine === 'sqlite' ? '.previous-' : '__previous_';
+      const previous =
+        connection?.engine === 'sqlite'
+          ? `${origin}.previous-20261020T181000Z`
+          : connection?.engine === 'postgresql'
+            ? `${origin}__previous_20261020T181000Z`
+            : `/backups/${request.connection}/${origin}-20261020T181000Z`;
       const started: RestoreUpdate[] = [
         { kind: 'job', id: job, state: 'running' },
         { kind: 'stage', stage: 'opening' },
@@ -312,7 +317,7 @@ export class MockBackend implements Backend {
         result: {
           id: `rst_MOCK${this.restores.length}`,
           target,
-          previous: overwrite ? `${origin}${separator}20261020T181000Z` : null,
+          previous: overwrite ? previous : null,
           objects: 42,
           toolVersion: connection?.engine === 'sqlite' ? null : '16.4',
           durationMs: 8_400,

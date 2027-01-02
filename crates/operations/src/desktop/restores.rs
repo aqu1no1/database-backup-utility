@@ -12,12 +12,12 @@ use database_backup_history::{ExecutionStatus, History, is_valid_profile_name};
 use database_backup_storage::check_restore_source;
 use serde::{Deserialize, Serialize};
 
-use super::BridgeError;
 use super::backups::{
     Verification, bridge, connection_backups, finish_job, is_absolute_path, on_blocking_runtime,
     verify_backup,
 };
 use super::connections::{Tls, blocking, not_found, runner_choice, stored_config, stored_password};
+use super::{BridgeError, settings};
 use crate::archive::detect_engine;
 use crate::connection::ServerConfig;
 use crate::jobs::{Job, JobState, file_key, server_key};
@@ -91,6 +91,7 @@ struct Plan {
     target: Target,
     server: Option<Server>,
     runner: RunnerChoice,
+    safety_dir: PathBuf,
 }
 
 struct StoredSecret {
@@ -210,6 +211,8 @@ fn plan(
     let (engine, location) = find_backup(&history_path, &request.connection, &request.backup)?;
     let history = History::open(&history_path)?;
     let runner = runner_choice(&history, &history_path)?;
+    let safety_dir = PathBuf::from(settings(&history, &history_path)?.backup_directory)
+        .join(&request.connection);
     let identity = request.identity.map(PathBuf::from);
     if let Some(file) = history.get_sqlite_profile(&request.connection)? {
         let target = resolve_target(engine, &file.path, request.destination)?;
@@ -225,6 +228,7 @@ fn plan(
             target,
             server: None,
             runner,
+            safety_dir,
         });
     }
     let Some(mut profile) = history.get_profile(&request.connection)? else {
@@ -254,6 +258,7 @@ fn plan(
             },
         }),
         runner,
+        safety_dir,
     })
 }
 
@@ -328,6 +333,7 @@ async fn run(
     let refused = |error| target_error(error, overwrite);
     let source = plan.location;
     let runner = plan.runner;
+    let safety_dir = plan.safety_dir;
     let Some(server) = plan.server else {
         let request = sqlite::RestoreRequest {
             file,
@@ -403,6 +409,8 @@ async fn run(
                 user: config.user().to_owned(),
                 tls,
                 target_database: name.clone(),
+                overwrite,
+                safety_dir: Some(safety_dir),
                 runner,
                 allow_unverified: false,
                 timeout: None,
@@ -413,11 +421,14 @@ async fn run(
             let tool_version = prepared.tool_version();
             ensure_running(&cancellation)?;
             notify(RestoreStage::Restoring);
-            let outcome = prepared.run(&cancellation).await.map_err(refused)?;
+            let outcome = prepared
+                .run(confirmation, &cancellation)
+                .await
+                .map_err(refused)?;
             Ok(RestoreResult {
                 id: outcome.restore_id,
                 target: outcome.database,
-                previous: None,
+                previous: outcome.previous.map(|path| path.display().to_string()),
                 objects: outcome.objects,
                 tool_version: Some(tool_version),
                 duration_ms: milliseconds(outcome.elapsed),
@@ -433,6 +444,8 @@ async fn run(
                 tls,
                 auth_database: config.auth_database().to_owned(),
                 target_database: name.clone(),
+                overwrite,
+                safety_dir: Some(safety_dir),
                 runner,
                 allow_unverified: false,
                 timeout: None,
@@ -443,11 +456,14 @@ async fn run(
             let tool_version = prepared.tool_version();
             ensure_running(&cancellation)?;
             notify(RestoreStage::Restoring);
-            let outcome = prepared.run(&cancellation).await.map_err(refused)?;
+            let outcome = prepared
+                .run(confirmation, &cancellation)
+                .await
+                .map_err(refused)?;
             Ok(RestoreResult {
                 id: outcome.restore_id,
                 target: outcome.database,
-                previous: None,
+                previous: outcome.previous.map(|path| path.display().to_string()),
                 objects: outcome.objects,
                 tool_version: Some(tool_version),
                 duration_ms: milliseconds(outcome.elapsed),
@@ -700,23 +716,17 @@ mod tests {
     }
 
     #[test]
-    fn overwriting_needs_support_and_the_exact_name() {
-        for engine in [
-            DatabaseEngine::Mysql,
-            DatabaseEngine::Mariadb,
-            DatabaseEngine::Mongodb,
-        ] {
-            let error = resolve_target(engine, "app", overwrite("app")).unwrap_err();
-            assert_eq!(json_of(&error)["params"]["reason"], "unsupported");
-        }
+    fn overwriting_needs_the_exact_name() {
         for wrong in ["", "APP", "app ", "outro"] {
             let error =
                 resolve_target(DatabaseEngine::Postgres, "app", overwrite(wrong)).unwrap_err();
             assert_eq!(error.code(), "confirmation_required", "{wrong:?}");
         }
-        let target = resolve_target(DatabaseEngine::Postgres, "app", overwrite("app")).unwrap();
-        assert_eq!(target.name, "app");
-        assert!(target.overwrite);
+        for engine in DatabaseEngine::ALL {
+            let target = resolve_target(engine, "app", overwrite("app")).unwrap();
+            assert_eq!(target.name, "app");
+            assert!(target.overwrite);
+        }
     }
 
     #[tokio::test]

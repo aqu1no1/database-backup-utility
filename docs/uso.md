@@ -379,9 +379,10 @@ DBU_MYSQL_PASSWORD='...' cargo run -p database-backup-cli -- restore run --engin
   --target-database my_database_copy --user backup
 ```
 
-- Só restaura em um banco que **ainda não existe**: o restore cria o banco, aplica o dump e confere a
-  contagem de tabelas. Um banco existente, mesmo vazio, é recusado (código 2) e `--overwrite` ainda
-  não é suportado no MySQL.
+- Por padrão só restaura em um banco que **ainda não existe**: o restore cria o banco, aplica o dump e
+  confere a contagem de tabelas. Um banco existente, mesmo vazio, exige `--overwrite` e a confirmação
+  do nome (código 12); ver [Sobrescrever](#sobrescrever-no-mysql-mariadb-e-mongodb). Bancos internos
+  do servidor são sempre recusados.
 - O restore do MySQL não é transacional. Se falhar ou for cancelado, o banco criado pelo próprio
   restore é apagado; nenhum outro banco é tocado.
 - O cliente `mysql` roda com `--binary-mode` (comandos do cliente como `\!`/`system` dentro do
@@ -400,8 +401,9 @@ DBU_MONGO_PASSWORD='...' cargo run -p database-backup-cli -- restore run --engin
   --target-database my_database_copy --user backup
 ```
 
-- Só restaura em um banco que **ainda não existe** (um banco com coleções é recusado com código 2) e
-  `--overwrite` não é suportado no MongoDB. Bancos reservados (`admin`, `local`, `config`) são recusados.
+- Por padrão só restaura em um banco que **ainda não existe**. Um banco com coleções exige `--overwrite`
+  e a confirmação do nome (código 12); ver
+  [Sobrescrever](#sobrescrever-no-mysql-mariadb-e-mongodb). Bancos reservados (`admin`, `local`, `config`) são recusados.
 - Archives vindos de um servidor mais novo que o destino são recusados (código 10). O `mongorestore`
   roda sem `--drop` e só renomeia o banco de origem do archive para o destino.
 - Depois do restore, a contagem de documentos de cada coleção e as views do destino são comparadas com
@@ -410,6 +412,25 @@ DBU_MONGO_PASSWORD='...' cargo run -p database-backup-cli -- restore run --engin
 - Usa `--bypassDocumentValidation`, para restaurar documentos antigos que violam o validador atual. O
   usuário precisa de `readWrite` + `dbAdmin` (ou `dbOwner`) no destino; ver
   [`configuracao.md`](configuracao.md#mongodb-usuário-banco-de-autenticação-e-permissões).
+
+### Sobrescrever no MySQL, MariaDB e MongoDB
+
+Esses SGBDs não trocam o nome de um banco. Com `--overwrite`, a ordem é:
+
+1. o backup novo é restaurado em um banco temporário (`dbu_trial_<número>`), que é apagado em seguida;
+2. o banco atual é salvo em um backup, registrado no histórico, e essa cópia passa pelo mesmo teste;
+3. o banco é apagado, recriado com a mesma codificação padrão e recebe o backup novo;
+4. se a etapa 3 falhar ou for cancelada, o banco é recriado a partir da cópia da etapa 2.
+
+Falhas até a etapa 2 não alteram o banco. O resultado informa onde está a cópia. Cuidados:
+
+- pare as aplicações que gravam no banco: o que for gravado depois do início da cópia se perde;
+- o banco fica fora do ar durante a etapa 3;
+- a cópia fica **sem criptografia** na pasta de backups, mesmo que o backup restaurado seja criptografado;
+- é preciso espaço para mais uma cópia do banco no servidor e no disco local, e um usuário que possa
+  criar e apagar bancos;
+- se o processo for encerrado à força ou a máquina desligar na etapa 3, a volta automática não acontece:
+  restaure a cópia, que está na lista de backups. Um `dbu_trial_*` que sobrar pode ser apagado.
 
 | Exit code | Significado |
 | --- | --- |
@@ -424,6 +445,6 @@ DBU_MONGO_PASSWORD='...' cargo run -p database-backup-cli -- restore run --engin
 | 8 | O backup falhou |
 | 9 | Backup ou restore cancelado (Ctrl+C), ou modo guiado cancelado (Esc) |
 | 10 | Arquivo de backup ausente, corrompido, sem checksum conhecido ou incompatível |
-| 11 | O restore falhou (o destino não foi alterado) |
+| 11 | O restore falhou (o destino não foi alterado ou voltou à versão anterior; se não foi possível, a mensagem começa com ATENÇÃO e diz onde está a cópia) |
 | 12 | Destino com dados sem `--overwrite`, ou confirmação ausente/divergente |
 | 13 | Falha no armazenamento S3 (`dbu remote`) |

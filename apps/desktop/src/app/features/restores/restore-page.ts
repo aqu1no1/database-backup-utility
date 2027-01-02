@@ -155,6 +155,11 @@ export class RestorePage {
       : `${this.origin()}__previous_…`,
   );
 
+  protected readonly recreates = computed(() => {
+    const engine = this.selected()?.engine;
+    return engine === 'mysql' || engine === 'mariadb' || engine === 'mongodb';
+  });
+
   protected readonly canOverwrite = computed(() => {
     const engine = this.selected()?.engine;
     return (

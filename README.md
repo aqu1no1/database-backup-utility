@@ -19,9 +19,9 @@ Histórico `SQLite` · Desktop `Tauri / Angular / Tailwind v4` · Workspace `Car
 
 > **Estado atual (v0.5.0):** backup, verificação e restore de PostgreSQL, MySQL, MariaDB, MongoDB e
 > SQLite pelo binário `dbu` ou pelo app desktop (pacote `.deb` para Linux), com perfis de conexão, senha
-> no keychain, compressão zstd, criptografia age, agendamento e envio a S3 compatível opcionais.
-> **Ainda não existem:** sobrescrita no restore MySQL, MariaDB e MongoDB, backup MongoDB do servidor
-> inteiro com `--oplog` e notificações (ver [`docs/RELEASES.md`](docs/RELEASES.md)).
+> no keychain, compressão zstd, criptografia age, agendamento, aviso de falha no Slack e envio a S3
+> compatível opcionais. **Ainda não existe:** backup MongoDB do servidor inteiro com `--oplog` (ver
+> [`docs/RELEASES.md`](docs/RELEASES.md)).
 
 ## Arquitetura
 

@@ -3,8 +3,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use database_backup_adapters::mongo::{Timeouts, test_connection};
-use database_backup_core::{DatabaseEngine, MongoConnectionConfig, Operation};
-use database_backup_history::RestoreMode;
+use database_backup_core::{DatabaseEngine, MongoConnectionConfig};
 use database_backup_operations::Progress;
 use database_backup_operations::mongo::{
     self as operation, BackupRequest, DEFAULT_AUTH_DATABASE, connection_message, prepare_backup,
@@ -16,10 +15,10 @@ use tracing::info;
 use crate::backup::{BackupResult, human_size};
 use crate::credentials::CliSecrets;
 use crate::output::{fail, success};
-use crate::restore::RestoreResult;
+use crate::restore::{RestoreResult, confirm_overwrite};
 use crate::{
     ConnectionArgs, ConnectionResult, MONGO_PORT, RunnerArg, TlsArg, exit, exit_code_for,
-    fail_with, interrupt, read_password, unsupported,
+    fail_with, interrupt, read_password,
 };
 
 const ENGINE: DatabaseEngine = DatabaseEngine::Mongodb;
@@ -35,6 +34,7 @@ pub struct RestoreRequest<'a> {
     pub tls: TlsArg,
     pub runner: RunnerArg,
     pub overwrite: bool,
+    pub confirm: Option<&'a str>,
     pub allow_unverified: bool,
     pub timeout: Option<u64>,
     pub password_file: Option<PathBuf>,
@@ -166,13 +166,6 @@ pub async fn backup(
 }
 
 pub async fn restore(request: &RestoreRequest<'_>) -> ExitCode {
-    if request.overwrite {
-        return unsupported(
-            ENGINE,
-            Operation::RestoreOverwrite,
-            "restaure em um banco que não existe (--target-database)",
-        );
-    }
     let file = match std::path::absolute(request.file) {
         Ok(path) => path,
         Err(error) => return fail(exit::INVALID_ARCHIVE, &error.to_string()),
@@ -195,6 +188,8 @@ pub async fn restore(request: &RestoreRequest<'_>) -> ExitCode {
                 .unwrap_or(DEFAULT_AUTH_DATABASE)
                 .to_owned(),
             target_database: request.target_database.to_owned(),
+            overwrite: request.overwrite,
+            safety_dir: None,
             runner: request.runner.into(),
             allow_unverified: request.allow_unverified,
             timeout: request.timeout.map(Duration::from_secs),
@@ -206,27 +201,51 @@ pub async fn restore(request: &RestoreRequest<'_>) -> ExitCode {
         Ok(prepared) => prepared,
         Err(error) => return fail_with(&error),
     };
-    let outcome = match prepared.run(&interrupt()).await {
+    let confirmation = match prepared.existing_collections() {
+        Some(total) => {
+            let name = request.target_database;
+            if let Err(code) = confirm_overwrite(
+                name,
+                &format!(
+                    "O banco {name} tem {total} coleção(ões) e será apagado e recriado; ele é salvo antes em um backup.\nPare as aplicações que gravam nele: o que for gravado durante o restore se perde.\nDigite o nome do banco para confirmar: "
+                ),
+                request.confirm,
+            ) {
+                return code;
+            }
+            Some(name)
+        }
+        None => None,
+    };
+    let outcome = match prepared.run(confirmation, &interrupt()).await {
         Ok(outcome) => outcome,
         Err(error) => return fail_with(&error),
     };
+    let previous = outcome
+        .previous
+        .as_ref()
+        .map(|path| path.display().to_string());
+    let mut text = format!(
+        "Restore concluído em {} ({} objetos, {} coleções) em {:.1}s",
+        outcome.database,
+        outcome.objects,
+        outcome.collections,
+        outcome.elapsed.as_secs_f64()
+    );
+    if let Some(previous) = &previous {
+        text.push_str(&format!("\nVersão anterior salva em {previous}"));
+    }
     success(
         &RestoreResult {
             restore_id: &outcome.restore_id,
             database: &outcome.database,
-            mode: RestoreMode::Create.as_str(),
-            previous_database: None,
+            mode: outcome.mode.as_str(),
+            previous_database: previous.as_deref(),
             objects: outcome.objects,
             checksum_verified: outcome.checksum_verified,
             duration_ms: outcome.elapsed.as_millis(),
         },
-        &format!(
-            "Restore concluído em {} ({} objetos, {} coleções) em {:.1}s",
-            outcome.database,
-            outcome.objects,
-            outcome.collections,
-            outcome.elapsed.as_secs_f64()
-        ),
+        &text,
     )
 }
 

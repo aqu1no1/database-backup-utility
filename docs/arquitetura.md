@@ -154,12 +154,16 @@ sem `mysql` nem Docker. O mesmo vale para MongoDB: o `verify` lê o archive em R
 (`mongo/archive.rs`), sem `mongodump`, `mongorestore` nem Docker.
 
 O restore MySQL não tem troca atômica: o MySQL não tem `RENAME DATABASE`, e um `RENAME TABLE` não
-leva views, rotinas nem triggers. Por isso ele só cria um banco novo (`crates/operations/src/mysql.rs`):
+leva views, rotinas nem triggers. Por padrão ele só cria um banco novo (`crates/operations/src/mysql.rs`):
 confere que o destino não existe, cria, aplica o dump, compara a contagem de tabelas com o dump e,
 em falha ou cancelamento, apaga só o banco que ele mesmo criou.
 
+Com `--overwrite`, os dois seguem `crates/operations/src/replacement.rs`: testar o backup novo e uma cópia
+do banco atual em um banco temporário, só então apagar e recriar o destino, e desfazer a partir da cópia se
+algo falhar. A ordem fica em um só lugar e tem testes próprios; cada SGBD implementa os passos.
+
 O restore MongoDB também não tem troca atômica: não existe `RENAME DATABASE`, nem um `CREATE DATABASE`
-que falhe quando o banco já existe (o banco nasce na primeira escrita). Por isso ele só cria um banco
+que falhe quando o banco já existe (o banco nasce na primeira escrita). Por padrão ele só cria um banco
 novo (`crates/operations/src/mongo.rs`): confere que o destino não tem nenhuma coleção, restaura o archive
 com o `mongorestore` (renomeando só o banco de origem, com `--nsInclude/--nsFrom/--nsTo`), compara a
 contagem de documentos de cada coleção e a lista de views do destino com as do archive e, em falha ou

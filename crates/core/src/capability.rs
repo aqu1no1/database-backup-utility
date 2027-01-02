@@ -196,8 +196,8 @@ const MYSQL: [Capability; 12] = [
     ),
     entry(
         Operation::RestoreOverwrite,
-        Support::Unsupported,
-        "o MySQL não tem RENAME DATABASE para uma troca atômica",
+        Support::Supported,
+        "--overwrite com confirmação; salva o atual em um backup, testa os dois e recria o banco",
     ),
     entry(
         Operation::SelectiveRestore,
@@ -251,8 +251,8 @@ const MARIADB: [Capability; 12] = [
     ),
     entry(
         Operation::RestoreOverwrite,
-        Support::Unsupported,
-        "o MariaDB não tem RENAME DATABASE para uma troca atômica",
+        Support::Supported,
+        "--overwrite com confirmação; salva o atual em um backup, testa os dois e recria o banco",
     ),
     entry(
         Operation::SelectiveRestore,
@@ -306,8 +306,8 @@ const MONGODB: [Capability; 12] = [
     ),
     entry(
         Operation::RestoreOverwrite,
-        Support::Unsupported,
-        "o MongoDB não tem RENAME DATABASE para uma troca atômica",
+        Support::Supported,
+        "--overwrite com confirmação; salva o atual em um backup, testa os dois e recria o banco",
     ),
     entry(
         Operation::SelectiveRestore,

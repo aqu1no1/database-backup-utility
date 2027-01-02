@@ -157,10 +157,7 @@ export const MOCK_CAPABILITIES: readonly EngineCapabilities[] = DATABASE_ENGINES
       { operation: 'full_backup', support: 'supported' },
       { operation: 'verify', support: 'supported' },
       { operation: 'restore', support: 'supported' },
-      {
-        operation: 'restore_overwrite',
-        support: engine === 'postgresql' || engine === 'sqlite' ? 'supported' : 'unsupported',
-      },
+      { operation: 'restore_overwrite', support: 'supported' },
       { operation: 'selective_restore', support: 'unsupported' },
       { operation: 'incremental_backup', support: 'unsupported' },
       { operation: 'differential_backup', support: 'unsupported' },

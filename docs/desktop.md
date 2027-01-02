@@ -229,7 +229,7 @@ Uma tela só, `/restores?connection=<nome>&backup=<id>`, com quatro etapas:
 | Etapa | O que mostra |
 | --- | --- |
 | R1 Backup | Só backups com checksum conferido. Backup criptografado pede o arquivo da chave privada, conferida logo depois da escolha. Se o backup pedido na URL não puder ser restaurado, a tela avisa e não escolhe outro no lugar |
-| R2 Destino | "Banco separado" (ou "Arquivo novo" no SQLite), com nome editável, ou "Sobrescrever a origem", habilitado só no PostgreSQL e no SQLite, conforme `engines_capabilities`. Banco separado vai direto para a R4 |
+| R2 Destino | "Banco separado" (ou "Arquivo novo" no SQLite), com nome editável, ou "Sobrescrever a origem", habilitado conforme `engines_capabilities`. Banco separado vai direto para a R4 |
 | R3 Confirmação | Pede o nome exato do banco, ou do arquivo no SQLite, e diz com que nome a versão atual fica guardada |
 | R4 Restauração | Etapa em andamento e cancelamento; no fim, objetos, duração, destino, ferramenta e a versão anterior, ou a falha por `code` |
 
@@ -239,6 +239,8 @@ Uma tela só, `/restores?connection=<nome>&backup=<id>`, com quatro etapas:
 - Destino que já existe volta como `invalid_input` com `field = "target"` e `reason = "exists"`, e a
   tela retorna à R2. `DEFINER` recusado pelo MySQL ou MariaDB usa `reason = "definer"`.
 - O restore não informa bytes nem porcentagem, porque as ferramentas não informam um total.
+- No MySQL, MariaDB e MongoDB, a sobrescrita salva o banco atual em um backup na pasta da conexão, testa e
+  recria o banco (ver [`uso.md`](uso.md#sobrescrever-no-mysql-mariadb-e-mongodb)).
 - No PostgreSQL, a sobrescrita mantém o banco atual como `<banco>__previous_<data>`. O texto da R3 diz
   isso, diferente do design, que afirma que o conteúdo não poderá ser recuperado.
 

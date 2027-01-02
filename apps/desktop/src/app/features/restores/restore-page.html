@@ -303,7 +303,9 @@
               {{
                 source.engine === 'sqlite'
                   ? t('restores.confirm.fileText', { previous: previousPattern() })
-                  : t('restores.confirm.text', { previous: previousPattern() })
+                  : recreates()
+                    ? t('restores.confirm.recreateText')
+                    : t('restores.confirm.text', { previous: previousPattern() })
               }}
             </p>
           </div>
@@ -424,10 +426,12 @@
             @if (destination() === 'overwrite') {
               <app-note class="max-w-[1080px]">
                 {{
-                  t('restores.result.overwriteFailed', {
-                    name: origin(),
-                    previous: previousPattern(),
-                  })
+                  recreates()
+                    ? t('restores.result.recreateFailed', { name: origin() })
+                    : t('restores.result.overwriteFailed', {
+                        name: origin(),
+                        previous: previousPattern(),
+                      })
                 }}
                 @if (source.engine === 'sqlite') {
                   {{ t('restores.result.fileInUse') }}

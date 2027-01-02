@@ -11,12 +11,19 @@ use crate::connection::{ConnectionError, Timeouts};
 
 const CATALOG_DATABASE: &str = "information_schema";
 const PERMISSION_ERRORS: [u16; 4] = [1044, 1142, 1227, 1370];
+const LOCK_WAIT_SECONDS: u32 = 60;
 const PROBE: &str = "__dbu_definer_probe";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DatabaseState {
     Missing,
     Exists { tables: u64 },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DatabaseDefaults {
+    pub charset: String,
+    pub collation: String,
 }
 
 #[derive(Debug, Error)]
@@ -119,12 +126,58 @@ impl Admin {
         .await
     }
 
-    pub async fn drop_database(&self, name: &str) -> Result<(), AdminError> {
+    pub async fn create_database_with(
+        &self,
+        name: &str,
+        defaults: &DatabaseDefaults,
+    ) -> Result<(), AdminError> {
         self.execute(
-            &format!("DROP DATABASE IF EXISTS {}", quote_ident(name)),
-            &format!("apagar o banco {name}"),
+            &format!(
+                "CREATE DATABASE {} CHARACTER SET {} COLLATE {}",
+                quote_ident(name),
+                quote_ident(&defaults.charset),
+                quote_ident(&defaults.collation)
+            ),
+            &format!("criar o banco {name}"),
         )
         .await
+    }
+
+    pub async fn database_defaults(
+        &self,
+        name: &str,
+    ) -> Result<Option<DatabaseDefaults>, AdminError> {
+        let mut conn = self.client().await?;
+        let found = conn
+            .exec_first::<(String, String), _, _>(
+                "SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME
+                 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?",
+                (name,),
+            )
+            .await
+            .map_err(|error| query_error(&format!("ler a codificação do banco {name}"), error));
+        let _ = conn.disconnect().await;
+        Ok(found?.map(|(charset, collation)| DatabaseDefaults { charset, collation }))
+    }
+
+    pub async fn drop_database(&self, name: &str) -> Result<(), AdminError> {
+        let action = format!("apagar o banco {name}");
+        let mut conn = self.client().await?;
+        let mut result = Ok(());
+        for sql in [
+            format!("SET SESSION lock_wait_timeout = {LOCK_WAIT_SECONDS}"),
+            format!("DROP DATABASE IF EXISTS {}", quote_ident(name)),
+        ] {
+            result = conn
+                .query_drop(sql)
+                .await
+                .map_err(|error| query_error(&action, error));
+            if result.is_err() {
+                break;
+            }
+        }
+        let _ = conn.disconnect().await;
+        result
     }
 
     pub async fn probe_definers(

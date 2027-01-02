@@ -16,7 +16,7 @@ Legenda: **sim** (implementado e testado), **planejado** (com card), **não** (n
 | Backup completo (`backup run`) | sim | sim | sim | sim | sim |
 | Verificação (`backup verify`) | sim | sim | sim | sim | sim |
 | Restore em destino novo (`restore run`) | sim | sim | sim | sim | sim |
-| Restore sobrescrevendo destino (`--overwrite`) | sim | não: sem `RENAME DATABASE` | não: sem `RENAME DATABASE` | não: sem `RENAME DATABASE` | sim |
+| Restore sobrescrevendo destino (`--overwrite`) | sim: troca de nome | sim: salva, testa e recria | sim: salva, testa e recria | sim: salva, testa e recria | sim |
 | Restore seletivo | não | não | não | não | não |
 | Backup incremental | não | não | não | não | não |
 | Backup diferencial | não | não | não | não | não |
