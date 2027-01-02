@@ -1,4 +1,3 @@
-use std::fs::OpenOptions;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -14,7 +13,7 @@ use database_backup_history::{
 };
 use database_backup_storage::{
     ArtifactMetadata, Encoding, LocalTarget, StorageError, StoredArtifact, backup_file_name,
-    check_restore_source, sync_dir, write_artifact_metadata,
+    check_restore_source, hold, sync_dir, write_artifact_metadata,
 };
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
@@ -112,11 +111,18 @@ enum Outcome {
 
 struct ClaimedPartial {
     path: PathBuf,
-    _lock: std::fs::File,
+    lock: Option<std::fs::File>,
+}
+
+impl ClaimedPartial {
+    fn publish(&mut self) {
+        hold::release_before_moving(&mut self.lock);
+    }
 }
 
 impl Drop for ClaimedPartial {
     fn drop(&mut self) {
+        hold::release_before_moving(&mut self.lock);
         let _ = std::fs::remove_file(&self.path);
     }
 }
@@ -551,10 +557,10 @@ async fn execute_restore(
     control: &Control<'_>,
 ) -> Outcome {
     let partial = with_suffix(target, PARTIAL_SUFFIX);
-    let _claimed = match claim_partial(&partial) {
+    let mut claimed = match claim_partial(&partial) {
         Ok(lock) => ClaimedPartial {
             path: partial.clone(),
-            _lock: lock,
+            lock: Some(lock),
         },
         Err(message) => return Outcome::Failed(message),
     };
@@ -582,6 +588,7 @@ async fn execute_restore(
         return Outcome::Canceled;
     }
 
+    claimed.publish();
     let previous = match mode {
         RestoreMode::Create => {
             if let Err(error) = std::fs::hard_link(&partial, target) {
@@ -768,46 +775,32 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
 fn claim_partial(path: &Path) -> Result<std::fs::File, String> {
     let cannot_create =
         |error: io::Error| format!("não foi possível criar {}: {error}", path.display());
-    match create_locked(path) {
+    match hold::create_held(path) {
         Ok(file) => return Ok(file),
         Err(error) if error.kind() != io::ErrorKind::AlreadyExists => {
             return Err(cannot_create(error));
         }
         Err(_) => {}
     }
-    let existing = std::fs::File::open(path).map_err(cannot_create)?;
-    match existing.try_lock() {
-        Ok(()) => {
+    match hold::claim(path) {
+        Ok(Some(claimed)) => {
             std::fs::remove_file(path).map_err(cannot_create)?;
             warn!(
                 operation = "restore.run",
                 file = %path.display(),
                 "removido arquivo .partial de um restore interrompido"
             );
+            drop(claimed);
         }
-        Err(std::fs::TryLockError::WouldBlock) => {
+        Ok(None) => {
             return Err(format!(
                 "{} está em uso por outro restore em andamento",
                 path.display()
             ));
         }
-        Err(std::fs::TryLockError::Error(error)) => return Err(cannot_create(error)),
+        Err(error) => return Err(cannot_create(error)),
     }
-    drop(existing);
-    create_locked(path).map_err(cannot_create)
-}
-
-fn create_locked(path: &Path) -> io::Result<std::fs::File> {
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let file = options.open(path)?;
-    file.try_lock().map_err(io::Error::from)?;
-    Ok(file)
+    hold::create_held(path).map_err(cannot_create)
 }
 
 async fn ensure_not_in_use(target: &Path) -> Result<(), String> {
@@ -846,7 +839,11 @@ async fn sync_file(path: &Path) -> Result<(), StorageError> {
         path: path.to_owned(),
         source,
     };
-    let file = tokio::fs::File::open(path).await.map_err(io_error)?;
+    let file = tokio::fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .await
+        .map_err(io_error)?;
     file.sync_all().await.map_err(io_error)
 }
 

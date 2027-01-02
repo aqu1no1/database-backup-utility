@@ -1,4 +1,5 @@
 mod encoding;
+pub mod hold;
 mod remote;
 
 use std::fmt::Write as _;
@@ -341,7 +342,10 @@ impl PendingArtifact {
 
     pub async fn adopt_written_file(&mut self) -> Result<u64, StorageError> {
         drop(self.file.take());
-        let mut file = File::open(&self.partial_path)
+        let mut file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&self.partial_path)
             .await
             .map_err(io_error(&self.partial_path))?;
         file.sync_all()
@@ -379,6 +383,7 @@ impl PendingArtifact {
         if fs::try_exists(&self.final_path).await.unwrap_or(false) {
             return Err(StorageError::AlreadyExists(self.final_path.clone()));
         }
+        hold::release_before_moving(&mut self.lock);
         fs::rename(&self.partial_path, &self.final_path)
             .await
             .map_err(io_error(&self.final_path))?;
@@ -467,6 +472,7 @@ impl Drop for PendingArtifact {
     fn drop(&mut self) {
         if !self.committed {
             drop(self.file.take());
+            hold::release_before_moving(&mut self.lock);
             let _ = std::fs::remove_file(&self.partial_path);
         }
         drop(self.lock.take());
@@ -539,16 +545,18 @@ async fn write_manifest(
         .open(&partial_path)
         .await
         .map_err(io_error(&partial_path))?;
-    let _lock = lock_partial(&partial_path)?;
+    let mut lock = Some(lock_partial(&partial_path)?);
     file.write_all(&json)
         .await
         .map_err(io_error(&partial_path))?;
     file.sync_all().await.map_err(io_error(&partial_path))?;
     drop(file);
+    hold::release_before_moving(&mut lock);
     fs::rename(&partial_path, &final_path)
         .await
         .map_err(io_error(&final_path))?;
     sync_dir(&final_path).await?;
+    drop(lock);
     Ok(final_path)
 }
 
@@ -804,12 +812,7 @@ pub struct PartialCleanup {
 }
 
 fn lock_partial(path: &Path) -> Result<std::fs::File, StorageError> {
-    let file = std::fs::File::open(path).map_err(io_error(path))?;
-    file.try_lock().map_err(|error| StorageError::Io {
-        path: path.to_owned(),
-        source: io::Error::from(error),
-    })?;
-    Ok(file)
+    hold::hold(path).map_err(io_error(path))
 }
 
 fn remove_orphans(dir: &Path, min_age: Duration) -> Result<PartialCleanup, StorageError> {
@@ -829,17 +832,14 @@ fn remove_orphans(dir: &Path, min_age: Duration) -> Result<PartialCleanup, Stora
         if !metadata.is_file() {
             continue;
         }
-        let Ok(file) = std::fs::File::open(&path) else {
-            continue;
-        };
-        match file.try_lock() {
-            Ok(()) => {}
-            Err(std::fs::TryLockError::WouldBlock) => {
+        let _claimed = match hold::claim(&path) {
+            Ok(Some(claimed)) => claimed,
+            Ok(None) => {
                 cleanup.in_use.push(path);
                 continue;
             }
-            Err(std::fs::TryLockError::Error(_)) => continue,
-        }
+            Err(_) => continue,
+        };
         let old_enough = metadata
             .modified()
             .ok()

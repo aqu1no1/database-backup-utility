@@ -18,7 +18,7 @@ destino. O app desktop usa as mesmas crates Rust e o mesmo histórico, sem regra
 Histórico `SQLite` · Desktop `Tauri / Angular / Tailwind v4` · Workspace `Cargo`
 
 > **Estado atual (v0.5.0):** backup, verificação e restore de PostgreSQL, MySQL, MariaDB, MongoDB e
-> SQLite pelo binário `dbu` ou pelo app desktop (pacote `.deb` para Linux), com perfis de conexão, senha
+> SQLite pelo binário `dbu` ou pelo app desktop (Linux, macOS e Windows), com perfis de conexão, senha
 > no keychain, compressão zstd, criptografia age, agendamento, aviso de falha no Slack e envio a S3
 > compatível opcionais. **Ainda não existe:** backup MongoDB do servidor inteiro com `--oplog` (ver
 > [`docs/RELEASES.md`](docs/RELEASES.md)).
@@ -106,7 +106,7 @@ install -m 755 dbu ~/.local/bin/                    # ou outro diretório do PAT
 dbu --version
 ```
 
-O app desktop vem em um `.deb` na mesma página. Instalação e passo a passo em
+O app desktop vem na mesma página, em `.deb`, `.dmg` ou instalador do Windows. Instalação e passo a passo em
 [Uso do desktop](docs/uso-desktop.md).
 
 Cada SGBD com servidor precisa das ferramentas oficiais **ou** de Docker:

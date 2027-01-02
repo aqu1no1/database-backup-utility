@@ -8,15 +8,20 @@ trap 'rm -rf "$work"' EXIT
 export DBU_DATA_DIR="$work/data"
 
 mkdir "$work/package"
-tar -C "$work/package" -xzf "$archive"
+case "$archive" in
+  *.zip) 7z x "$(cygpath -w "$archive")" "-o$(cygpath -w "$work/package")" > /dev/null ;;
+  *) tar -C "$work/package" -xzf "$archive" ;;
+esac
 cd "$work"
 
 for file in LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.md README.md; do
   test -s "package/$file"
 done
-test "$(readlink package/database-backup)" = dbu
 package/dbu --version | grep -qwF "$version"
-package/database-backup --version | grep -qwF "$version"
+if [[ "$archive" != *.zip ]]; then
+  test "$(readlink package/database-backup)" = dbu
+  package/database-backup --version | grep -qwF "$version"
+fi
 
 python3 - <<'PY'
 import sqlite3

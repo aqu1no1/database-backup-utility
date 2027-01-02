@@ -115,4 +115,4 @@ PATH=/usr/local/bin:/usr/bin:/bin
 schtasks /Create /SC MINUTE /TN "Database Backup Utility" /TR "\"C:\dbu\dbu.exe\" schedule run"
 ```
 
-O cron, o macOS e o Windows não são testados na CI.
+A execução pelo cron, pelo launchd e pelo Agendador de Tarefas não é testada na CI.

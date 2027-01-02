@@ -497,6 +497,7 @@ fn milliseconds(elapsed: Duration) -> u64 {
 }
 
 #[cfg(test)]
+#[cfg(unix)]
 mod tests {
     use std::fs::Permissions;
     use std::os::unix::fs::PermissionsExt;

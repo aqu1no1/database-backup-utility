@@ -1,0 +1,25 @@
+{
+  "bundle": {
+    "active": true,
+    "category": "DeveloperTool",
+    "publisher": "aqu1no1",
+    "homepage": "https://github.com/aqu1no1/database-backup-utility",
+    "license": "MIT OR Apache-2.0",
+    "shortDescription": "Backup, verificação e restauração de bancos de dados",
+    "longDescription": "Backup, verificação e restauração de PostgreSQL, MySQL, MariaDB, MongoDB e SQLite.",
+    "resources": {
+      "../../../LICENSE-MIT": "licenses/LICENSE-MIT",
+      "../../../LICENSE-APACHE": "licenses/LICENSE-APACHE",
+      "../../../target/licenses/THIRD-PARTY-LICENSES.md": "licenses/THIRD-PARTY-LICENSES.md",
+      "../../../target/licenses/THIRD-PARTY-LICENSES-WEB.txt": "licenses/THIRD-PARTY-LICENSES-WEB.txt"
+    },
+    "macOS": {
+      "signingIdentity": "-"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

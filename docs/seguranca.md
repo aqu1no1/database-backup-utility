@@ -380,13 +380,16 @@ deixar de depender do `crypto-bigint` afetado.
   runner compartilhado (`process.rs`) não foi alterado no DB-21. Limpe com `docker volume prune`
   depois de conferir o que será apagado.
 
-## Diferenças por sistema operacional (não testadas)
+## Diferenças por sistema operacional
 
-Nada abaixo foi testado: a CI e os testes rodam só em Linux. Vale para a fase de distribuição.
+No macOS e no Windows a CI roda os testes unitários, o SQLite pela CLI e a abertura do app. Os SGBDs de
+servidor, o keychain real e o cancelamento só são testados no Linux. Os pacotes desses dois sistemas não são
+assinados por um desenvolvedor reconhecido.
 
 | Tema | Linux (testado) | macOS | Windows |
 | --- | --- | --- | --- |
 | Permissões de backup e arquivo de senha | `0700`/`0600` aplicados e conferidos | mesmo modelo POSIX, esperado igual | sem modo POSIX: a CLI não confere permissões; proteger por ACL |
+| Arquivo `.partial` em uso | `flock` no próprio arquivo | `flock` em um arquivo à parte, na pasta temporária (no próprio, trava o SQLite) | handle que impede apagar e renomear (um lock impediria a escrita) |
 | Cancelamento | SIGINT (Ctrl+C) | SIGINT | Ctrl+C via console; sem `kill -INT` |
 | Runner Docker com TLS | monta `/etc/ssl/certs` | Docker Desktop; caminho de certificados diferente | Docker Desktop; montagem de certificados não suportada hoje |
 | Cofre de credenciais | arquivo de senha ou Secret Service (zbus, sem libdbus) | Keychain | Credential Manager |

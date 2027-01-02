@@ -226,6 +226,58 @@ jobs:
           cargo test -p database-backup-adapters --test integration --locked -- --nocapture mongo_tools:: mongo_connection::
           cargo test -p database-backup-cli --test integration --locked -- --nocapture mongo::
 
+  platforms:
+    name: ${{ matrix.name }} / CLI e app
+    needs: changes
+    if: needs.changes.outputs.tauri == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-15
+          - name: Windows
+            os: windows-2025
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Manter as quebras de linha do repositório
+        run: git config --global core.autocrlf false
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain do rust-toolchain.toml
+        run: rustup toolchain install && rustc --version && cargo --version
+      - name: Cache do Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: platforms
+      - name: Clippy
+        run: cargo clippy --workspace --exclude database-backup-desktop --lib --bins --locked -- -D warnings
+      - name: Testes unitários
+        run: cargo test --workspace --exclude database-backup-desktop --lib --bins --locked --no-fail-fast
+      - name: SQLite pela CLI
+        run: |
+          cargo test -p database-backup-cli --test integration --locked -- sqlite::
+      - name: Configurar PNPM
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          version: 10
+      - name: Configurar Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Dependências
+        run: pnpm install --frozen-lockfile
+      - name: Build do Tauri
+        run: pnpm --dir apps/desktop tauri build --debug --no-bundle -- --locked
+      - name: O app sobe e continua aberto
+        run: .github/scripts/smoke_app.sh target/debug/database-backup-desktop
+
   supply-chain:
     name: Rust / Supply Chain
     runs-on: ubuntu-latest
@@ -340,6 +392,7 @@ jobs:
       - mysql-integration
       - mariadb-integration
       - mongo-integration
+      - platforms
       - supply-chain
       - angular
       - tauri

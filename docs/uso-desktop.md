@@ -5,9 +5,11 @@ restaura e mostra o histórico. Ele usa o mesmo motor Rust e o mesmo histórico 
 
 ## Instalar
 
-Há pacote só para Linux x86_64, em `.deb`, compilado e testado no Ubuntu 24.04. Ele deve
-funcionar em distribuições baseadas em Debian com glibc 2.39 ou mais nova. Não há pacote para Windows
-nem macOS, porque o app ainda não foi testado neles.
+### Linux
+
+O pacote é para x86_64, em `.deb`, compilado e testado no Ubuntu 24.04. Ele deve
+funcionar em distribuições baseadas em Debian com glibc 2.39 ou mais nova. A partir da versão seguinte à v0.5.0, há também
+pacotes para [macOS e Windows](#macos-e-windows).
 
 ```bash
 VERSION=v0.5.0
@@ -22,6 +24,25 @@ O app aparece no menu como **Database Backup Utility**. No terminal, o comando �
 `database-backup-desktop`. O pacote também instala a CLI, em `/usr/bin/dbu`. Antes de remover o pacote,
 desative o timer em **Agendamentos**. Para remover: `sudo apt remove database-backup-utility`. A remoção não apaga
 backups, conexões nem histórico.
+
+### macOS e Windows
+
+Os pacotes **não são assinados** por um desenvolvedor reconhecido, então o sistema avisa ao abrir. Confira
+antes o checksum no `SHA256SUMS.txt`.
+
+- **macOS** (Apple Silicon): abra o `.dmg` e arraste o app para Aplicativos. Na primeira vez, o macOS
+  bloqueia; libere em **Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim**.
+- **Windows** (x86_64): execute o `-setup.exe`. No aviso do SmartScreen, use **Mais informações → Executar
+  assim mesmo**. A instalação é só para o seu usuário.
+
+O que a CI testa nesses sistemas: instalar, abrir o app e fazer backup, verificação e restore de SQLite pela
+CLI. PostgreSQL, MySQL, MariaDB e MongoDB só são testados no Linux. Outras diferenças:
+
+- a CLI vem em um pacote separado, e o timer dos agendamentos é configurado à mão
+  ([Agendamento](agendamento.md));
+- no macOS, um app aberto pelo Finder não vê programas instalados pelo Homebrew; se a ferramenta não for
+  encontrada, use o Docker em Configurações;
+- no Windows, as permissões dos arquivos de senha não são conferidas.
 
 ## Antes de começar
 
